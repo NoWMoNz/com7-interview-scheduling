@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T00:00:00.000Z",
+  "title": "Design System: Comm7 Interview Scheduling, Admin",
+  "extensions": {
+    "colorMeta": {
+      "rail-enamel": { "role": "neutral", "displayName": "Enamel Rail", "canonical": "#14271D", "tonalRamp": ["#0A140F", "#14271D", "#244535", "#386049", "#55806A", "#7FA48E", "#B3CDBD", "#E6EFE8"] },
+      "ground-tile": { "role": "neutral", "displayName": "Station Tile Ground", "canonical": "#EEF2EE", "tonalRamp": ["#55625A", "#8FA397", "#B4C3B8", "#CBD6CE", "#E6ECE7", "#EEF2EE", "#F3F6F3", "#FFFFFF"] },
+      "track-green": { "role": "primary", "displayName": "Track Green", "canonical": "#58BA47", "tonalRamp": ["#10200F", "#1D4A16", "#2B7A20", "#3E9A31", "#58BA47", "#9EDB8B", "#D9ECD4", "#E2F3DD"] },
+      "mark-green": { "role": "secondary", "displayName": "Mark Green", "canonical": "#3E9A31", "tonalRamp": ["#10200F", "#1D4A16", "#2B7A20", "#3E9A31", "#58BA47", "#8CD27E", "#D9ECD4", "#EEF8EA"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#18211C", "tonalRamp": ["#0B100D", "#18211C", "#2F3A33", "#55625A", "#66726A", "#8FA397", "#B9C4BC", "#E4EAE5"] },
+      "warn-ink": { "role": "tertiary", "displayName": "Warn Amber", "canonical": "#85560A", "tonalRamp": ["#3A2504", "#5C3C07", "#85560A", "#B07A14", "#E0A21B", "#F2C664", "#FDF0D2", "#FEF8E8"] },
+      "bad-ink": { "role": "tertiary", "displayName": "No-show Red", "canonical": "#B3372B", "tonalRamp": ["#4A130E", "#7A2219", "#B3372B", "#D9483B", "#FF8A7C", "#FF9F94", "#FBE5E1", "#FDF3F1"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Board Numeral", "purpose": "Big counts on the board and route (64px, 60px, 40px). Tabular Prompt." },
+      "headline": { "displayName": "Page Title", "purpose": "One 36px title per page." },
+      "title": { "displayName": "Panel and Row Title", "purpose": "Drawer, event, modal, queue time and name titles, 17px to 24px." },
+      "body": { "displayName": "Body", "purpose": "15px reading text and 14px meta in IBM Plex Sans Thai." },
+      "label": { "displayName": "Label", "purpose": "13px headers, badges, nav group labels and axis text. Never uppercase." }
+    },
+    "shadows": [
+      { "name": "panel", "value": "0 1px 2px rgba(20,39,29,0.05), 0 16px 36px -16px rgba(20,39,29,0.22)", "purpose": "Lifts panels, board, route panel, cards and the day pill off the tile ground." },
+      { "name": "drawer", "value": "-18px 0 44px rgba(0,0,0,0.18)", "purpose": "Right-hand drawer." },
+      { "name": "modal", "value": "0 28px 64px -12px rgba(0,0,0,0.35)", "purpose": "Confirm dialog." },
+      { "name": "logo-plate", "value": "0 10px 26px -10px rgba(0,0,0,0.55)", "purpose": "White logo pill on the rail." },
+      { "name": "tooltip", "value": "0 10px 24px -6px rgba(0,0,0,0.4)", "purpose": "Chart tooltip on enamel." },
+      { "name": "segment-raised", "value": "0 1px 3px rgba(20,39,29,0.16)", "purpose": "Selected segment in a segmented control." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Every draw, pop, grow and toggle slide." },
+      { "name": "draw-line", "value": "0.5s scaleY from 0, stagger 70ms per row (route track: 0.9s scaleX)", "purpose": "The line draws once on arrival." },
+      { "name": "node-pop", "value": "0.35s scale 0.4 to 1 with fade", "purpose": "Nodes appear after their track segment." },
+      { "name": "bar-grow", "value": "0.6s scaleY from 0", "purpose": "Chart bars grow from the baseline." },
+      { "name": "now-ping", "value": "2.2s infinite, scale 0.7 to 1.25, opacity 0.7 to 0", "purpose": "Halo on the now node; the only looping motion." },
+      { "name": "state-transition", "value": "0.2s on background, color, border", "purpose": "Control hover and selection." },
+      { "name": "reduced-motion", "value": "animation none; transition 0.01ms", "purpose": "Applied to all .adm descendants under prefers-reduced-motion: reduce." }
+    ],
+    "breakpoints": [
+      { "name": "compact", "value": "1180px" },
+      { "name": "stacked", "value": "1000px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Black-ink pill for the one main action in a view.",
+      "html": "<button class=\"ds-btn-primary\">Save</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; height:46px; padding:0 22px; background:#22252B; color:#fff; border:1px solid #22252B; border-radius:999px; font-family:Prompt, 'IBM Plex Sans Thai', sans-serif; font-size:15px; cursor:pointer; transition:background-color .2s; } .ds-btn-primary:hover { background:#000; } .ds-btn-primary:focus-visible { outline:3px solid #3e9a31; outline-offset:3px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "White pill with a hairline border for secondary actions.",
+      "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn-secondary { display:inline-flex; align-items:center; justify-content:center; height:46px; padding:0 22px; background:#fff; color:#18211c; border:1px solid rgba(20,39,29,.2); border-radius:999px; font-family:'IBM Plex Sans Thai', sans-serif; font-size:15px; cursor:pointer; transition:background-color .2s; } .ds-btn-secondary:hover { background:#f3f6f3; } .ds-btn-secondary:focus-visible { outline:3px solid #3e9a31; outline-offset:3px; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "40px pill that filters the queue; selected inverts to ink.",
+      "html": "<button class=\"ds-chip\">All</button> <button class=\"ds-chip on\">Waiting <small>4</small></button>",
+      "css": ".ds-chip { height:40px; padding:0 16px; background:#fff; border:1px solid rgba(20,39,29,.1); border-radius:999px; color:#55625a; font-family:'IBM Plex Sans Thai', sans-serif; font-size:14px; cursor:pointer; transition:background-color .2s,color .2s,border-color .2s; } .ds-chip:hover { border-color:rgba(20,39,29,.2); color:#18211c; } .ds-chip.on { background:#22252B; border-color:#22252B; color:#fff; } .ds-chip small { margin-left:4px; opacity:.7; } .ds-chip:focus-visible { outline:3px solid #3e9a31; outline-offset:3px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search",
+      "description": "Pill search with leading icon; focus is a green ring.",
+      "html": "<label class=\"ds-search\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg><input placeholder=\"Search name or code\"></label>",
+      "css": ".ds-search { position:relative; display:block; width:320px; } .ds-search svg { position:absolute; top:50%; left:16px; transform:translateY(-50%); color:#55625a; pointer-events:none; } .ds-search input { width:100%; height:46px; padding:0 16px 0 44px; background:#fff; border:1px solid rgba(20,39,29,.1); border-radius:999px; outline:none; font-family:'IBM Plex Sans Thai', sans-serif; font-size:15px; transition:border-color .2s, box-shadow .2s; } .ds-search input::placeholder { color:#66726a; } .ds-search input:focus { border-color:#58ba47; box-shadow:0 0 0 4px rgba(88,186,71,.2); }"
+    },
+    {
+      "name": "Queue Station Row",
+      "kind": "custom",
+      "refersTo": "station-code-plate",
+      "description": "The signature: time, node on the track, code plate and name. Done row shown with the track solid behind and dashed ahead.",
+      "html": "<ul class=\"ds-queue\"><li class=\"ds-q done\"><div class=\"ds-q-time\"><strong>09:00</strong><small>30 min</small></div><div class=\"ds-q-node\"><i></i></div><div><span class=\"ds-code\">A01</span> <strong>Somchai P.</strong></div></li><li class=\"ds-q live\"><div class=\"ds-q-time\"><strong>09:30</strong><small>30 min</small></div><div class=\"ds-q-node\"><i></i></div><div><span class=\"ds-code\">A02</span> <strong>Napat K.</strong> <em class=\"ds-now\">now</em></div></li><li class=\"ds-q wait\"><div class=\"ds-q-time\"><strong>10:00</strong><small>30 min</small></div><div class=\"ds-q-node\"><i></i></div><div><span class=\"ds-code\">A03</span> <strong>Ploy S.</strong></div></li></ul>",
+      "css": ".ds-queue { margin:0; padding:10px 0; list-style:none; background:#fff; border-radius:24px; box-shadow:0 1px 2px rgba(20,39,29,.05),0 16px 36px -16px rgba(20,39,29,.22); font-family:'IBM Plex Sans Thai', sans-serif; color:#18211c; } .ds-q { --y:14px; display:grid; grid-template-columns:96px 40px 1fr; gap:0 14px; margin:0 8px; padding:16px 20px 16px 16px; border-radius:16px; } .ds-q.live { background:#eef8ea; } .ds-q-time { text-align:right; display:grid; } .ds-q-time strong { font-family:Prompt, sans-serif; font-weight:500; font-size:20px; line-height:28px; } .ds-q-time small { color:#66726a; font-size:13px; } .ds-q-node { position:relative; align-self:stretch; } .ds-q-node::before, .ds-q-node::after { content:''; position:absolute; left:50%; width:4px; margin-left:-2px; border-radius:2px; background:repeating-linear-gradient(to bottom,#b4c3b8 0 6px,transparent 6px 11px); } .ds-q-node::before { top:-16px; height:calc(var(--y) + 16px); } .ds-q-node::after { top:var(--y); bottom:-16px; } .ds-q.done .ds-q-node::before, .ds-q.done .ds-q-node::after, .ds-q.live .ds-q-node::before { background:#58ba47; } .ds-q:first-child .ds-q-node::before, .ds-q:last-child .ds-q-node::after { display:none; } .ds-q-node i { position:absolute; top:calc(var(--y) - 11px); left:50%; z-index:1; width:22px; height:22px; margin-left:-11px; background:#fff; border:4px solid #8fa397; border-radius:50%; } .ds-q.done .ds-q-node i { background:#58ba47; border-color:#58ba47; } .ds-q.done .ds-q-node i::after { content:''; position:absolute; top:50%; left:50%; width:5px; height:9px; border:solid #10200f; border-width:0 2.5px 2.5px 0; transform:translate(-50%,-62%) rotate(45deg); } .ds-q.live .ds-q-node i { top:calc(var(--y) - 13px); width:26px; height:26px; margin-left:-13px; background:#14271d; border-color:#58ba47; } .ds-code { display:inline-grid; place-items:center; min-width:46px; height:26px; padding:0 8px; background:#e2f3dd; border-radius:8px; color:#2b7a20; font-family:Prompt, sans-serif; font-weight:500; font-size:14px; } .ds-q strong { font-weight:600; font-size:17px; } .ds-now { padding:2px 11px; background:#14271d; border-radius:999px; color:#9edb8b; font-style:normal; font-size:13px; }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-pass",
+      "description": "Pill with a dot and a word for each decision state.",
+      "html": "<span class=\"ds-badge idle\">Pending</span> <span class=\"ds-badge pass\">Pass</span> <span class=\"ds-badge keep\">Keep</span> <span class=\"ds-badge fail\">Fail</span>",
+      "css": ".ds-badge { display:inline-flex; align-items:center; gap:7px; padding:4px 12px; border-radius:999px; font-family:'IBM Plex Sans Thai', sans-serif; font-size:13px; white-space:nowrap; } .ds-badge::before { content:''; width:7px; height:7px; background:currentColor; border-radius:50%; } .ds-badge.idle { background:#e9eeea; color:#55625a; } .ds-badge.pass { background:#e2f3dd; color:#2b7a20; } .ds-badge.keep { background:#fdf0d2; color:#85560a; } .ds-badge.fail { background:#fbe5e1; color:#b3372b; }"
+    },
+    {
+      "name": "Applicant Route",
+      "kind": "custom",
+      "refersTo": "summary-board",
+      "description": "Dashboard signature: four stations on one green line over enamel, with a larger filled end node.",
+      "html": "<div class=\"ds-route\"><ol><li><i class=\"ds-n\"></i><span>Applicants</span><b>128</b></li><li><i class=\"ds-n\"></i><span>Booked</span><b>96</b></li><li><i class=\"ds-n\"></i><span>Interviewed</span><b>71</b></li><li class=\"end\"><i class=\"ds-n\"></i><span>Passed</span><b>40</b></li></ol></div>",
+      "css": ".ds-route { padding:34px 32px 32px; background:#14271d; border-radius:24px; color:#e6efe8; font-family:'IBM Plex Sans Thai', sans-serif; } .ds-route ol { position:relative; display:grid; grid-template-columns:repeat(4,1fr); margin:0; padding:0; list-style:none; text-align:center; } .ds-route ol::before { content:''; position:absolute; top:13px; left:12.5%; right:12.5%; height:6px; background:#58ba47; border-radius:3px; } .ds-route li { position:relative; display:grid; justify-items:center; gap:2px; } .ds-n { position:relative; z-index:1; width:24px; height:24px; margin:4px 0; background:#14271d; border:6px solid #58ba47; border-radius:50%; } .ds-route .end .ds-n { width:32px; height:32px; margin:0; background:#58ba47; border:7px solid #fff; } .ds-route span { margin-top:12px; color:#9db3a3; font-size:15px; } .ds-route b { color:#fff; font-family:Prompt, sans-serif; font-weight:500; font-size:60px; line-height:1.05; } .ds-route .end b { color:#9edb8b; }"
+    },
+    {
+      "name": "Event Date Route",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Event card showing first and last interview day as a two-node track; closed events go dashed grey.",
+      "html": "<article class=\"ds-ev\"><h2>Spring intake</h2><div class=\"ds-ev-route\"><div><small>First day</small><strong>12 Jan</strong></div><div class=\"ds-ev-track\"></div><div class=\"end\"><small>Last day</small><strong>16 Jan</strong></div></div></article>",
+      "css": ".ds-ev { display:grid; gap:22px; padding:28px 30px 22px; background:#fff; border-radius:24px; box-shadow:0 1px 2px rgba(20,39,29,.05),0 16px 36px -16px rgba(20,39,29,.22); font-family:'IBM Plex Sans Thai', sans-serif; color:#18211c; } .ds-ev h2 { margin:0; font-family:Prompt, sans-serif; font-weight:500; font-size:22px; line-height:1.3; } .ds-ev-route { display:grid; grid-template-columns:auto minmax(40px,1fr) auto; align-items:center; column-gap:22px; } .ds-ev-route small { display:block; color:#55625a; font-size:13px; } .ds-ev-route strong { font-family:Prompt, sans-serif; font-weight:500; font-size:19px; } .ds-ev-route .end { text-align:right; } .ds-ev-track { position:relative; height:4px; background:#58ba47; border-radius:2px; } .ds-ev-track::before, .ds-ev-track::after { content:''; position:absolute; top:50%; width:16px; height:16px; margin-top:-8px; background:#fff; border:4px solid #58ba47; border-radius:50%; } .ds-ev-track::before { left:-10px; } .ds-ev-track::after { right:-10px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Station Line",
+    "overview": "HR's day is a line, not a grid. Anything ordered in time is drawn as stations on a track: the day's interview queue, the applicant route from sign-up to decision, the chart's day axis, and an event's date range. The look is Bangkok skytrain wayfinding rendered in Comm7 colours: enamel deep-green rail, pale station-tile ground, brand-green track, white panels lifted by soft shadows, and queue codes (A02) set as rounded station-code plates.\n\nThe system is a working tool used all day at a laptop. Density is moderate and rows are generous (16px row padding, 46px controls). Pills and large round forms carry over the applicant page's family feel, reinterpreted for an operator. Every state is spelled in words as well as colour.",
+    "keyCharacteristics": [
+      "One signature: the station line (track, nodes, solid behind now, dashed ahead), reused in four places.",
+      "Two dark-green surfaces only: the rail and the summary board or route panel.",
+      "Pill geometry for every interactive control; soft 24px panels for containers.",
+      "Tabular numerals everywhere.",
+      "Motion is the line drawing itself once; it respects reduced motion."
+    ],
+    "rules": [
+      { "name": "The Line Is Green Rule", "body": "Track Green is reserved for the line and what is complete on it. Text that merely wants emphasis uses Track Ink or Ink, not Track Green.", "section": "colors" },
+      { "name": "The Words Beside Colour Rule", "body": "A status is never colour alone: badges carry a dot and a label, the node changes shape (ring, tick, cross, halo), and the queue select shows the state name.", "section": "colors" },
+      { "name": "The Two Greens Rule", "body": "Track Green (#58BA47) is for the line and fills; Mark Green (#3E9A31) is for data marks on white. Do not swap them.", "section": "colors" },
+      { "name": "The Tabular Rule", "body": "Numbers that are compared (times, counts, seats) are Prompt at weight 500 with tabular figures. Do not set them in the body face.", "section": "typography" },
+      { "name": "The Soft Lift Rule", "body": "Shadows are wide, low and green-tinted. A panel is lifted by one Panel shadow and never carries a border and a shadow together.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do draw anything ordered in time as a station line with state on the node, not as a stack of cards.",
+      "Do keep Enamel Rail (#14271D) as the only dark surface colour, and Station Tile Ground (#EEF2EE) behind white panels.",
+      "Do use Track Green (#58BA47) for the line and completed fills, Track Ink (#2B7A20) for green text, and Mark Green (#3E9A31) for data marks.",
+      "Do make every interactive control a pill (999px) and every container 24px round.",
+      "Do put state in words next to colour: badge label, node shape, select value.",
+      "Do keep tabular Prompt numerals for times and counts.",
+      "Do keep secondary text at Ink Secondary (#55625A) or darker on white."
+    ],
+    "donts": [
+      "Don't build the white-tiles, blue-bars SaaS dashboard: no blue, no equal-weight stat-card grids for sequential data.",
+      "Don't use Track Green as text on white or as a hover colour for plain links.",
+      "Don't rely on colour alone to show waiting, done, no-show or now.",
+      "Don't add hard-edged or offset shadows, or stack a border and a shadow on one panel.",
+      "Don't loop decorative animation. Only the \"now\" halo repeats; the line draws once.",
+      "Don't import the applicant page's dark cards and fields (--card, --field, --rail greys); admin surfaces are white on tile ground."
+    ]
+  }
+}

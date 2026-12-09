@@ -1,0 +1,230 @@
+import { useCallback, useEffect, useState, type ComponentType, type SVGProps } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Toasts, type ToastItem } from '../components/Toast'
+import { onStoreError, signOut, useStore, type Role } from '../store'
+import { AdminLogin } from './AdminLogin'
+import { QueuePage } from './QueuePage'
+import { CandidatesPage } from './CandidatesPage'
+import { CandidateDrawer } from './CandidateDrawer'
+import { LinksPage } from './LinksPage'
+import { UsersPage } from './UsersPage'
+import { EventsPage } from './EventsPage'
+import { AnnouncePage } from './AnnouncePage'
+import { DashboardPage } from './DashboardPage'
+import { Mascot } from './Mascot'
+import { SpotBar } from './SpotBar'
+import type { AdminPage, GoOpts, Preset, Spot } from './insights'
+import { IcBack, IcDashboard, IcEvent, IcLink, IcLogout, IcMegaphone, IcPeople, IcQueue, IcUsers } from './icons'
+import { ROLE_LABEL, firstBusyDay, initial } from './labels'
+import './admin.css'
+
+type Page = 'dashboard' | 'queue' | 'candidates' | 'announce' | 'events' | 'links' | 'users'
+
+type Item = { id: Page; label: string; roles: Role[]; icon: ComponentType<SVGProps<SVGSVGElement>> }
+
+// grouped the way HR works: overview, the interview day, then set-up
+const GROUPS: { label: string; items: Item[] }[] = [
+  { label: 'ภาพรวม', items: [{ id: 'dashboard', label: 'แดชบอร์ด', roles: ['admin'], icon: IcDashboard }] },
+  {
+    label: 'สัมภาษณ์',
+    items: [
+      { id: 'queue', label: 'คิวสัมภาษณ์', roles: ['admin', 'manager'], icon: IcQueue },
+      { id: 'candidates', label: 'ผู้สมัคร', roles: ['admin', 'manager'], icon: IcPeople },
+      { id: 'announce', label: 'ประกาศผล', roles: ['admin'], icon: IcMegaphone },
+      { id: 'links', label: 'แนบลิงก์สัมภาษณ์', roles: ['admin'], icon: IcLink },
+    ],
+  },
+  {
+    label: 'จัดการ',
+    items: [
+      { id: 'events', label: 'อีเวนต์', roles: ['admin'], icon: IcEvent },
+      { id: 'users', label: 'จัดการผู้ใช้', roles: ['admin'], icon: IcUsers },
+    ],
+  },
+]
+
+let toastId = 0
+
+export function AdminApp() {
+  const store = useStore()
+  const [page, setPage] = useState<Page>('dashboard') // interviewers can't see it and land on the queue
+  const [day, setDay] = useState(() => firstBusyDay(store.bookings.map((b) => b.date)))
+  const [open, setOpen] = useState<string | null>(null) // candidate email shown in the drawer
+  const [pickedEvent, setPickedEvent] = useState('all') // event the pages are filtered to
+  const [toasts, setToasts] = useState<ToastItem[]>([])
+  const [preset, setPreset] = useState<Preset>({}) // filters the next page opens with (set by dashboard drill-downs)
+  const [spot, setSpot] = useState<Spot | null>(null) // rows the helper sent the person to look at
+
+  /** one way to change page: the menu, the dashboard's marks and the helper all come through here */
+  const goTo = (p: AdminPage, o?: GoOpts) => {
+    setPage(p)
+    if (o?.day) setDay(o.day)
+    // pointing at something: widen to every event so it can't be filtered out of sight
+    if (o?.spot) setPickedEvent('all')
+    else if (o?.event) setPickedEvent(o.event)
+    setPreset(o?.preset ?? {})
+    setSpot(o?.spot ?? null)
+  }
+
+  const toast = useCallback((text: string) => {
+    const id = ++toastId
+    setToasts((t) => [...t.slice(-2), { id, text }])
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
+  }, [])
+
+  // a save that failed on the server shows up here
+  useEffect(() => onStoreError(toast), [toast])
+
+  // the signed-in account, read fresh: it may have been edited or deleted since login
+  const me = store.userId ? store.staff.find((s) => s.userId === store.userId) : undefined
+
+  // the queue opens on the first day with interviews, once the bookings of this account are in
+  const meId = me?.userId
+  const bookingDates = store.bookings.map((b) => b.date).join()
+  const [dayFor, setDayFor] = useState<string | undefined>(undefined)
+  if (meId && dayFor !== meId && bookingDates) {
+    setDayFor(meId)
+    setDay(firstBusyDay(bookingDates.split(',')))
+  }
+
+  if (!me) {
+    return (
+      <div className="adm">
+        <AdminLogin
+          onSuccess={(s) => {
+            setPage('dashboard')
+            toast(`สวัสดี${s.name} เข้าสู่ระบบแล้ว`)
+          }}
+        />
+        <Toasts items={toasts} />
+      </div>
+    )
+  }
+
+  const logout = () => {
+    setOpen(null)
+    void signOut()
+  }
+
+  // an event that was deleted since it was picked means "all"
+  const eventId = pickedEvent !== 'all' && store.events.some((e) => e.id === pickedEvent) ? pickedEvent : 'all'
+
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(me.role)) })).filter((g) => g.items.length > 0)
+  const allowed = groups.flatMap((g) => g.items)
+  const current = allowed.some((p) => p.id === page) ? page : 'queue' // role changed while on an admin-only page
+
+  return (
+    <div className="adm adm-shell">
+      <aside className="adm-side">
+        <a className="adm-brand" href="#/admin" aria-label="Comm7 HR — กลับหน้าแรกของระบบ">
+          <img src="/comm7-logo.png" alt="Comm7" width={450} height={159} />
+          <span>HR</span>
+        </a>
+
+        <nav className="adm-nav" aria-label="เมนูแอดมิน">
+          {groups.map((g) => (
+            <div className="adm-nav-group" key={g.label}>
+              <p className="adm-nav-label">{g.label}</p>
+              {g.items.map((n) => (
+                <button
+                  key={n.id}
+                  className={`adm-nav-btn ${current === n.id ? 'on' : ''}`}
+                  aria-current={current === n.id ? 'page' : undefined}
+                  // pressing the page you are already on goes back to its start: on 'ประกาศผล' that is the list of events
+                  onClick={() => (current === n.id && n.id === 'announce' && eventId !== 'all' ? setPickedEvent('all') : goTo(n.id))}
+                >
+                  {current === n.id && (
+                    <motion.span layoutId="adm-nav-pill" className="adm-nav-pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
+                  )}
+                  <span className="adm-nav-in">
+                    <n.icon width={20} height={20} />
+                    <span className="adm-nav-text">{n.label}</span>
+                    {n.id === 'candidates' && <small>{store.accounts.length}</small>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="adm-me">
+          <span className="adm-avatar" aria-hidden>
+            {initial(me.name)}
+          </span>
+          <span className="adm-me-text">
+            <strong>{me.name}</strong>
+            <small>
+              {ROLE_LABEL[me.role]}
+              {me.title && ` · ${me.title}`}
+            </small>
+          </span>
+          <button className="adm-me-out" onClick={logout}>
+            <IcLogout width={18} height={18} />
+            ออกจากระบบ
+          </button>
+        </div>
+        <a className="adm-back" href="#/">
+          <IcBack width={16} height={16} />
+          ไปหน้าผู้สมัคร
+        </a>
+      </aside>
+
+      <main className="adm-main">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={current}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+          >
+            {spot && current !== 'dashboard' && <SpotBar spot={spot} onClear={() => setSpot(null)} />}
+            {current === 'dashboard' && <DashboardPage store={store} eventId={eventId} onEvent={setPickedEvent} onGo={goTo} />}
+            {current === 'queue' && (
+              <QueuePage
+                store={store}
+                day={day}
+                onDay={setDay}
+                eventId={eventId}
+                onEvent={setPickedEvent}
+                onOpen={setOpen}
+                toast={toast}
+                initialFilter={preset.status}
+                spot={spot}
+              />
+            )}
+            {current === 'candidates' && (
+              <CandidatesPage
+                store={store}
+                eventId={eventId}
+                onEvent={setPickedEvent}
+                onOpen={setOpen}
+                initialFilter={preset.result}
+                initialQuery={preset.q}
+                toast={toast}
+                spot={spot}
+              />
+            )}
+            {current === 'announce' && (
+              <AnnouncePage store={store} eventId={eventId} onEvent={setPickedEvent} onOpen={setOpen} onGo={goTo} toast={toast} />
+            )}
+            {current === 'events' && <EventsPage store={store} toast={toast} spot={spot} editor={me.name} />}
+            {current === 'links' && (
+              <LinksPage store={store} day={day} onDay={setDay} eventId={eventId} onEvent={setPickedEvent} toast={toast} />
+            )}
+            {current === 'users' && <UsersPage store={store} me={me} toast={toast} />}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      <Mascot
+        store={store}
+        role={me.role}
+        onGo={goTo}
+      />
+
+      <CandidateDrawer email={open} store={store} onClose={() => setOpen(null)} toast={toast} role={me.role} />
+      <Toasts items={toasts} />
+    </div>
+  )
+}

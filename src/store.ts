@@ -1,0 +1,683 @@
+// ---------- Data shared by the candidate flow and the admin area ----------
+// Supabase is the source of truth. This module keeps an in-memory copy of what the signed-in person may read
+// (Row Level Security decides that), so every screen reads synchronously. Writes change the copy at once and
+// go to the server in the background; changes other people make arrive through Realtime and refresh the copy.
+
+import { useSyncExternalStore } from 'react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { addDays, dateKey, interviewDateTime, startOfDay, today, type DayStatus, type Slot } from './data'
+import type { Application } from './application'
+import { fromIso, interviewDays, slotsOfDay, type EventDef, type EventEdit, type EventInput } from './events'
+import { staffEmail, supabase } from './supabase'
+
+export type Result = 'pending' | 'pass' | 'fail'
+export type InterviewStatus = 'waiting' | 'done' | 'noshow'
+
+export type Account = {
+  name: string
+  phone: string
+  email: string
+  university: string
+  major: string
+  createdAt?: number
+  result?: Result
+  reason?: string
+  reviewedAt?: number
+}
+
+export type Booking = {
+  email: string
+  eventId: string
+  date: string // dateKey()
+  time: string
+  end: string
+  queue: number
+  note: string
+  status: InterviewStatus
+  bookedAt: number
+  /** a link HR attached by hand; it wins over the automatic room */
+  link?: string
+  /** the Google Meet room made automatically for this booking */
+  meetUrl?: string
+  /** where making (or moving) that room stands */
+  meetStatus?: MeetStatus
+}
+
+export type MeetStatus = 'pending' | 'ready' | 'failed'
+
+export type Role = 'admin' | 'manager'
+
+/** HR staff and interviewers (their passwords live in Supabase Auth, never here) */
+export type Staff = {
+  userId: string
+  username: string
+  name: string
+  role: Role
+  title: string
+  createdAt: number
+}
+
+type Review = { result: Result; reason: string; reviewedAt?: number }
+
+type Table = 'events' | 'slot_usage' | 'candidates' | 'reviews' | 'bookings' | 'applications' | 'staff'
+const PUBLIC: Table[] = ['events', 'slot_usage']
+const ALL: Table[] = ['events', 'slot_usage', 'candidates', 'reviews', 'bookings', 'applications', 'staff']
+
+const state = {
+  ready: false,
+  userId: null as string | null,
+  events: [] as EventDef[],
+  candidates: [] as Account[],
+  reviews: new Map<string, Review>(),
+  bookings: [] as Booking[],
+  applications: [] as Application[],
+  staff: [] as Staff[],
+  /** seats taken per slot, keyed `${eventId}|${date}|${time}`: counts everyone, not just who this person can see */
+  seats: new Map<string, number>(),
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const lower = (s: string) => s.trim().toLowerCase()
+const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : undefined)
+const isoOf = (n: number | undefined) => (n === undefined ? null : new Date(n).toISOString())
+const seatKey = (eventId: string, date: string, time: string) => `${eventId}|${date}|${time}`
+
+// ---------- change notification ----------
+
+const listeners = new Set<() => void>()
+const errorListeners = new Set<(message: string) => void>()
+
+function emit() {
+  snapshot = null
+  listeners.forEach((cb) => cb())
+}
+
+/** screens show a toast when a background save fails */
+export function onStoreError(cb: (message: string) => void) {
+  errorListeners.add(cb)
+  return () => {
+    errorListeners.delete(cb)
+  }
+}
+
+function report(message: string) {
+  errorListeners.forEach((cb) => cb(message))
+}
+
+/** run a write on the server; on failure tell the person and put the copy back to what the server has */
+async function remote(run: () => PromiseLike<{ error: { message: string } | null }>, refresh: Table[], message = 'บันทึกไม่สำเร็จ ลองอีกครั้ง') {
+  try {
+    const { error } = await run()
+    if (!error) return
+    console.error(error)
+    report(error.message.includes('slot_full') ? 'คิวนี้เต็มแล้ว เลือกคิวอื่นแทน' : message)
+  } catch (e) {
+    console.error(e)
+    report('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้ง')
+  }
+  await reload(refresh)
+}
+
+// ---------- rows ↔ app objects ----------
+
+type EventRow = {
+  id: string
+  name: string
+  book_from: string
+  book_until: string
+  interview_from: string
+  interview_to: string
+  day_start: string
+  day_end: string
+  lunch: boolean
+  minutes: number
+  capacity: number
+  active: boolean
+  closed_days: string[]
+  announce_at: string | null
+  edits: EventEdit[]
+  created_at: string
+}
+
+const toEvent = (r: EventRow): EventDef => ({
+  id: r.id,
+  name: r.name,
+  bookFrom: r.book_from,
+  bookUntil: r.book_until,
+  interviewFrom: r.interview_from,
+  interviewTo: r.interview_to,
+  dayStart: r.day_start,
+  dayEnd: r.day_end,
+  lunch: r.lunch,
+  minutes: r.minutes,
+  capacity: r.capacity,
+  active: r.active,
+  closedDays: r.closed_days ?? [],
+  announceAt: ms(r.announce_at),
+  createdAt: ms(r.created_at) ?? Date.now(),
+  edits: r.edits ?? [],
+})
+
+/** only the keys present in the patch are sent (an announceAt set to undefined clears it) */
+function eventRow(p: Partial<EventDef>): Partial<EventRow> {
+  const r: Partial<EventRow> = {}
+  if ('id' in p && p.id !== undefined) r.id = p.id
+  if (p.name !== undefined) r.name = p.name
+  if (p.bookFrom !== undefined) r.book_from = p.bookFrom
+  if (p.bookUntil !== undefined) r.book_until = p.bookUntil
+  if (p.interviewFrom !== undefined) r.interview_from = p.interviewFrom
+  if (p.interviewTo !== undefined) r.interview_to = p.interviewTo
+  if (p.dayStart !== undefined) r.day_start = p.dayStart
+  if (p.dayEnd !== undefined) r.day_end = p.dayEnd
+  if (p.lunch !== undefined) r.lunch = p.lunch
+  if (p.minutes !== undefined) r.minutes = p.minutes
+  if (p.capacity !== undefined) r.capacity = p.capacity
+  if (p.active !== undefined) r.active = p.active
+  if (p.closedDays !== undefined) r.closed_days = p.closedDays
+  if ('announceAt' in p) r.announce_at = isoOf(p.announceAt)
+  if (p.edits !== undefined) r.edits = p.edits
+  if (p.createdAt !== undefined) r.created_at = new Date(p.createdAt).toISOString()
+  return r
+}
+
+type BookingRow = {
+  email: string
+  event_id: string
+  date: string
+  time: string
+  end_time: string
+  queue: number
+  note: string
+  status: InterviewStatus
+  booked_at: string
+  link: string | null
+  meet_url: string | null
+  meet_status: MeetStatus | null
+}
+
+const toBooking = (r: BookingRow): Booking => ({
+  email: r.email,
+  eventId: r.event_id,
+  date: r.date,
+  time: r.time,
+  end: r.end_time,
+  queue: r.queue,
+  note: r.note,
+  status: r.status,
+  bookedAt: ms(r.booked_at) ?? Date.now(),
+  link: r.link ?? undefined,
+  meetUrl: r.meet_url ?? undefined,
+  meetStatus: r.meet_status ?? undefined,
+})
+
+function bookingRow(p: Partial<Booking>): Partial<BookingRow> {
+  const r: Partial<BookingRow> = {}
+  if (p.eventId !== undefined) r.event_id = p.eventId
+  if (p.date !== undefined) r.date = p.date
+  if (p.time !== undefined) r.time = p.time
+  if (p.end !== undefined) r.end_time = p.end
+  if (p.queue !== undefined) r.queue = p.queue
+  if (p.note !== undefined) r.note = p.note
+  if (p.status !== undefined) r.status = p.status
+  if ('link' in p) r.link = p.link ?? null
+  return r
+}
+
+// ---------- loading ----------
+
+async function load(t: Table) {
+  if (!PUBLIC.includes(t) && !state.userId) {
+    if (t === 'candidates') state.candidates = []
+    if (t === 'reviews') state.reviews = new Map()
+    if (t === 'bookings') state.bookings = []
+    if (t === 'applications') state.applications = []
+    if (t === 'staff') state.staff = []
+    return
+  }
+  switch (t) {
+    case 'events': {
+      const { data, error } = await supabase.from('events').select('*')
+      if (!error) state.events = (data as EventRow[]).map(toEvent).sort((a, b) => a.createdAt - b.createdAt)
+      break
+    }
+    case 'slot_usage': {
+      const { data, error } = await supabase.from('slot_usage').select('event_id, date, time, taken')
+      if (!error) state.seats = new Map(data.map((r) => [seatKey(r.event_id, r.date, r.time), r.taken as number]))
+      break
+    }
+    case 'candidates': {
+      const { data, error } = await supabase.from('candidates').select('email, name, phone, university, major, created_at')
+      if (!error) {
+        state.candidates = data
+          .map((r) => ({ email: r.email, name: r.name, phone: r.phone, university: r.university, major: r.major, createdAt: ms(r.created_at) }))
+          .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
+      }
+      break
+    }
+    case 'reviews': {
+      const { data, error } = await supabase.from('reviews').select('email, result, reason, reviewed_at')
+      if (!error) state.reviews = new Map(data.map((r) => [r.email, { result: r.result as Result, reason: r.reason, reviewedAt: ms(r.reviewed_at) }]))
+      break
+    }
+    case 'bookings': {
+      const { data, error } = await supabase.from('bookings').select('*')
+      if (!error) state.bookings = (data as BookingRow[]).map(toBooking).sort((a, b) => a.bookedAt - b.bookedAt)
+      break
+    }
+    case 'applications': {
+      const { data, error } = await supabase.from('applications').select('email, data')
+      if (!error) state.applications = data.map((r) => ({ ...(r.data as Application), email: r.email }))
+      break
+    }
+    case 'staff': {
+      const { data, error } = await supabase.from('staff').select('user_id, username, name, role, title, created_at')
+      if (!error) {
+        state.staff = data.map((r) => ({
+          userId: r.user_id,
+          username: r.username,
+          name: r.name,
+          role: r.role as Role,
+          title: r.title,
+          createdAt: ms(r.created_at) ?? Date.now(),
+        }))
+      }
+      break
+    }
+  }
+}
+
+async function reload(tables: Table[] = ALL) {
+  try {
+    await Promise.all(tables.map(load))
+  } catch (e) {
+    console.error(e)
+  }
+  emit()
+}
+
+/** fetch again from the server, e.g. when a scheduled announcement time arrives */
+export const refresh = (tables: Table[] = ALL) => reload(tables)
+
+// ---------- realtime ----------
+
+let channel: RealtimeChannel | null = null
+const pending = new Set<Table>()
+let timer: number | undefined
+
+function queue(t: Table) {
+  pending.add(t)
+  // a candidate's result becomes readable when the event is announced
+  if (t === 'events') pending.add('reviews')
+  window.clearTimeout(timer)
+  timer = window.setTimeout(() => {
+    const tables = [...pending]
+    pending.clear()
+    void reload(tables)
+  }, 120)
+}
+
+function listen() {
+  if (channel) void supabase.removeChannel(channel)
+  channel = supabase.channel(`store-${state.userId ?? 'guest'}-${Date.now()}`)
+  for (const t of ALL) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => queue(t))
+  channel.subscribe()
+}
+
+async function setUser(id: string | null) {
+  if (id === state.userId && state.ready) return
+  state.userId = id
+  listen()
+  await reload()
+}
+
+/** load what this visitor may see, then follow changes. Resolves once the first load is in. */
+export async function initStore() {
+  const { data } = await supabase.auth.getSession()
+  state.userId = data.session?.user.id ?? null
+  supabase.auth.onAuthStateChange((_event, session) => {
+    const id = session?.user.id ?? null
+    // never call Supabase inside this callback: defer it
+    if (id !== state.userId) window.setTimeout(() => void setUser(id), 0)
+  })
+  listen()
+  await reload()
+  state.ready = true
+  emit()
+  // a tab that slept may have missed changes
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void reload()
+  })
+}
+
+// ---------- sign in ----------
+
+export type AuthError = 'invalid' | 'exists' | 'network'
+
+const authFailure = (error: { status?: number; code?: string }): AuthError =>
+  error.code === 'invalid_credentials' || error.status === 400 ? 'invalid' : 'network'
+
+export async function signInCandidate(email: string, password: string): Promise<{ name: string } | { error: AuthError }> {
+  const { data, error } = await supabase.auth.signInWithPassword({ email: lower(email), password })
+  if (error || !data.user) return { error: error ? authFailure(error) : 'network' }
+  await setUser(data.user.id)
+  const acc = findAccount(email)
+  if (!acc) {
+    await signOut()
+    return { error: 'invalid' }
+  }
+  return { name: firstName(acc.name) }
+}
+
+export type Registration = { name: string; phone: string; email: string; password: string; university: string; major: string }
+
+/** creates the account (no confirmation email) and signs straight in */
+export async function registerCandidate(r: Registration): Promise<AuthError | null> {
+  const { data, error } = await supabase.functions.invoke('register', { body: { ...r, email: lower(r.email) } })
+  if (error) return 'network'
+  if (!data?.ok) return data?.error === 'exists' ? 'exists' : 'network'
+  const signedIn = await signInCandidate(r.email, r.password)
+  return 'error' in signedIn ? signedIn.error : null
+}
+
+export async function signInStaff(username: string, password: string): Promise<Staff | AuthError> {
+  const { data, error } = await supabase.auth.signInWithPassword({ email: staffEmail(username), password })
+  if (error || !data.user) return error ? authFailure(error) : 'network'
+  await setUser(data.user.id)
+  const me = state.staff.find((s) => s.userId === data.user.id)
+  if (!me) {
+    await signOut()
+    return 'invalid'
+  }
+  return me
+}
+
+export async function signOut() {
+  await supabase.auth.signOut()
+  await setUser(null)
+}
+
+// ---------- accounts ----------
+
+const withReview = (a: Account): Account => {
+  const r = state.reviews.get(lower(a.email))
+  return r ? { ...a, result: r.result, reason: r.reason, reviewedAt: r.reviewedAt } : a
+}
+
+export const findAccount = (email: string) => {
+  const a = state.candidates.find((x) => same(x.email, email))
+  return a && withReview(a)
+}
+
+/** HR's decision on a candidate, stamped with when it was made */
+export function reviewAccount(email: string, result: Result, reason: string) {
+  const reviewedAt = Date.now()
+  state.reviews.set(lower(email), { result, reason, reviewedAt })
+  emit()
+  void remote(
+    () => supabase.from('reviews').upsert({ email: lower(email), result, reason, reviewed_at: new Date(reviewedAt).toISOString() }),
+    ['reviews'],
+  )
+}
+
+/** the name used in greetings: first word of the full name */
+export const firstName = (full: string) => full.trim().split(/\s+/)[0] || 'ผู้สมัคร'
+
+// ---------- events ----------
+
+export const newEventId = () => `evt-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
+
+export const findEvent = (id: string) => state.events.find((e) => e.id === id)
+
+export function createEvent(input: EventInput): EventDef {
+  const ev: EventDef = { ...input, id: newEventId(), createdAt: Date.now(), edits: [] }
+  state.events = [...state.events, ev]
+  emit()
+  void remote(() => supabase.from('events').insert(eventRow(ev)), ['events'])
+  return ev
+}
+
+export function updateEvent(id: string, patch: Partial<EventDef>) {
+  state.events = state.events.map((e) => (e.id === id ? { ...e, ...patch } : e))
+  emit()
+  void remote(() => supabase.from('events').update(eventRow(patch)).eq('id', id), ['events'])
+}
+
+/** an edit HR made through the event form or switch: saved together with who made it, when and why */
+export function editEvent(id: string, patch: Partial<EventInput>, edit: Omit<EventEdit, 'at'>) {
+  const ev = findEvent(id)
+  if (!ev) return
+  updateEvent(id, { ...patch, edits: [...(ev.edits ?? []), { ...edit, at: Date.now() }] })
+}
+
+/** deleting is only allowed while nobody has booked: returns false (and does nothing) otherwise */
+export function removeEvent(id: string): boolean {
+  if (state.bookings.some((b) => b.eventId === id)) return false
+  state.events = state.events.filter((e) => e.id !== id)
+  emit()
+  void remote(() => supabase.from('events').delete().eq('id', id), ['events'])
+  return true
+}
+
+// ---------- availability (what a candidate can book) ----------
+
+/** candidates can book from tomorrow on */
+export const earliestBookable = () => addDays(today(), 1)
+
+/** slots of a day with seats taken by other candidates removed (your own booking never blocks you) */
+export function slotsForEvent(ev: EventDef, d: Date, email?: string): Slot[] {
+  const key = dateKey(d)
+  const mine = email ? findBooking(email) : undefined
+  return slotsOfDay(ev, d).map((s) => {
+    let taken = state.seats.get(seatKey(ev.id, key, s.time)) ?? 0
+    if (mine && mine.eventId === ev.id && mine.date === key && mine.time === s.time) taken--
+    const left = Math.max(0, ev.capacity - taken)
+    return { ...s, left, taken: left === 0 }
+  })
+}
+
+export const bookableDays = (ev: EventDef) => interviewDays(ev).filter((d) => d >= earliestBookable())
+
+export function dayStatusForEvent(ev: EventDef, d: Date, email?: string): DayStatus {
+  const day = startOfDay(d)
+  if (day < earliestBookable()) return 'closed'
+  const slots = slotsForEvent(ev, day, email)
+  if (slots.length === 0) return 'closed'
+  return slots.some((s) => !s.taken) ? 'open' : 'full'
+}
+
+export type EventState = 'open' | 'full' | 'upcoming' | 'ended'
+
+/** how an event looks to a candidate */
+export function eventAvailability(ev: EventDef, email?: string): { state: EventState; left: number } {
+  const now = today()
+  const days = bookableDays(ev)
+  if (now > fromIso(ev.bookUntil) || days.length === 0) return { state: 'ended', left: 0 }
+  if (now < fromIso(ev.bookFrom)) return { state: 'upcoming', left: 0 }
+  const left = days.reduce((sum, d) => sum + slotsForEvent(ev, d, email).reduce((n, s) => n + s.left, 0), 0)
+  return { state: left > 0 ? 'open' : 'full', left }
+}
+
+// ---------- bookings (one active booking per candidate) ----------
+
+export const findBooking = (email: string) => state.bookings.find((b) => same(b.email, email))
+
+export type BookError = 'full' | 'closed' | 'failed'
+
+/** a candidate books (or moves) their own queue. The server checks the seat is still free. */
+export async function saveBooking(b: Booking): Promise<BookError | null> {
+  try {
+    const { error } = await supabase.rpc('book_slot', {
+      p_event_id: b.eventId,
+      p_date: b.date,
+      p_time: b.time,
+      p_end: b.end,
+      p_queue: b.queue,
+      p_note: b.note,
+    })
+    if (error) {
+      await reload(['slot_usage', 'bookings'])
+      return error.message.includes('slot_full') ? 'full' : error.message.includes('event_closed') ? 'closed' : 'failed'
+    }
+  } catch {
+    return 'failed'
+  }
+  await reload(['bookings', 'reviews', 'slot_usage'])
+  return null
+}
+
+export function updateBooking(email: string, patch: Partial<Booking>) {
+  state.bookings = state.bookings.map((b) => (same(b.email, email) ? { ...b, ...patch } : b))
+  emit()
+  void remote(() => supabase.from('bookings').update(bookingRow(patch)).eq('email', lower(email)), ['bookings', 'slot_usage'])
+}
+
+/** HR moves a candidate to another event (and a slot in it); their saved decision stays */
+export function moveBooking(email: string, eventId: string, date: string, slot: Pick<Slot, 'time' | 'end' | 'queue'>) {
+  updateBooking(email, { eventId, date, time: slot.time, end: slot.end, queue: slot.queue, status: 'waiting' })
+  const ev = findEvent(eventId)
+  const app = findApplication(email)
+  if (ev && app) saveApplication(email, { ...app, positionType: ev.name, positionApplied: '' })
+}
+
+export function removeBooking(email: string) {
+  state.bookings = state.bookings.filter((b) => !same(b.email, email))
+  emit()
+  void remote(() => supabase.from('bookings').delete().eq('email', lower(email)), ['bookings', 'slot_usage'])
+}
+
+// ---------- applications: a candidate's profile (filled at registration) plus the job answers of their latest booking ----------
+
+export const findApplication = (email: string) => state.applications.find((a) => same(a.email, email))
+
+export function saveApplication(email: string, a: Application) {
+  const row = { ...a, email: lower(email) }
+  state.applications = [...state.applications.filter((x) => !same(x.email, email)), row]
+  emit()
+  void remote(
+    () => supabase.from('applications').upsert({ email: lower(email), data: row, updated_at: new Date().toISOString() }),
+    ['applications'],
+  )
+}
+
+/** attach one link to several bookings; `undefined` goes back to the automatic room */
+export function setLinks(emails: string[], link: string | undefined) {
+  const picked = emails.map(lower)
+  state.bookings = state.bookings.map((b) => (picked.includes(lower(b.email)) ? { ...b, link } : b))
+  emit()
+  void remote(() => supabase.from('bookings').update({ link: link ?? null }).in('email', picked), ['bookings'])
+}
+
+/** the link a candidate actually uses: HR's if attached, else the automatic Meet room; '' while there is none yet */
+export const linkFor = (b: Pick<Booking, 'link' | 'meetUrl'>) => b.link || b.meetUrl || ''
+
+/** what to show in place of a link that isn't there yet */
+export const noLinkLabel = (b: Pick<Booking, 'meetStatus'> | undefined) =>
+  b?.meetStatus === 'failed' ? 'สร้างห้อง Meet ไม่สำเร็จ แนบลิงก์เองได้' : 'กำลังสร้างห้อง Meet'
+
+/** for display: drop the protocol */
+export const shortLink = (url: string) => url.replace(/^https?:\/\//, '')
+
+// ---------- resume files (private bucket: the candidate and staff can read, only the candidate can write) ----------
+
+const resumePath = (email: string) => `${lower(email)}/resume.pdf`
+
+export async function uploadResume(email: string, file: Blob): Promise<boolean> {
+  const { error } = await supabase.storage.from('resumes').upload(resumePath(email), file, { upsert: true, contentType: 'application/pdf' })
+  if (error) console.error(error)
+  return !error
+}
+
+export async function downloadResume(email: string): Promise<Blob | null> {
+  const { data, error } = await supabase.storage.from('resumes').download(resumePath(email))
+  return error ? null : data
+}
+
+// ---------- announcing results ----------
+// HR records each decision whenever; candidates see it only once their event is announced.
+
+/** true once the event's announce time has come (an unset time means "not announced") */
+export const isAnnounced = (ev: Pick<EventDef, 'announceAt'> | undefined, now = Date.now()) => !!ev?.announceAt && ev.announceAt <= now
+
+/** open the results of an event now, or at a time in the future */
+export const announceEvent = (id: string, at: number) => updateEvent(id, { announceAt: at })
+
+/** take the results back: candidates see the waiting room again, saved decisions stay */
+export const retractAnnouncement = (id: string) => updateEvent(id, { announceAt: undefined })
+
+/** the interview time has passed, or HR marked it done (a no-show is neither) */
+export const interviewHeld = (b: Pick<Booking, 'status' | 'date' | 'end'>, now = Date.now()) =>
+  b.status === 'done' || (b.status === 'waiting' && interviewDateTime(parseKey(b.date), b.end).getTime() <= now)
+
+/**
+ * Whether this candidate sees a result now. Announcing an event is not enough on its own: someone HR has
+ * decided on sees it, but someone undecided only sees "being considered" after they actually interviewed.
+ * A no-show or an interview still ahead stays on the waiting-room screen.
+ */
+export const resultVisibleTo = (ev: Pick<EventDef, 'announceAt'> | undefined, b: Booking, result: Result, now = Date.now()) =>
+  isAnnounced(ev, now) && (result !== 'pending' || interviewHeld(b, now))
+
+// ---------- staff (accounts are made and changed by the staff-admin function, which holds the secret key) ----------
+
+export const findStaff = (username: string) => state.staff.find((s) => same(s.username, username))
+
+export type StaffError = 'exists' | 'last_admin' | 'self' | 'forbidden' | 'invalid' | 'network' | 'failed'
+
+async function staffAdmin(body: Record<string, unknown>): Promise<StaffError | null> {
+  const { data, error } = await supabase.functions.invoke('staff-admin', { body })
+  if (error) return 'network'
+  if (!data?.ok) return (data?.error as StaffError) ?? 'failed'
+  await reload(['staff'])
+  return null
+}
+
+export const saveStaff = (s: Omit<Staff, 'userId' | 'createdAt'> & { password: string }) => staffAdmin({ action: 'create', ...s })
+
+export const updateStaff = (username: string, patch: Pick<Staff, 'name' | 'role' | 'title'> & { password?: string }) =>
+  staffAdmin({ action: 'update', username, ...patch })
+
+export const removeStaff = (username: string) => staffAdmin({ action: 'delete', username })
+
+export const parseKey = (key: string) => {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+// ---------- live snapshot for the screens ----------
+
+type Snapshot = {
+  ready: boolean
+  userId: string | null
+  accounts: Account[]
+  bookings: Booking[]
+  staff: Staff[]
+  events: EventDef[]
+  applications: Application[]
+  /** changes whenever seat counts change: a dependency for anything built on slotsForEvent */
+  seats: Map<string, number>
+}
+let snapshot: Snapshot | null = null
+
+function getSnapshot(): Snapshot {
+  if (!snapshot) {
+    snapshot = {
+      ready: state.ready,
+      userId: state.userId,
+      accounts: state.candidates.map(withReview),
+      bookings: state.bookings,
+      staff: state.staff,
+      events: state.events,
+      applications: state.applications,
+      seats: state.seats,
+    }
+  }
+  return snapshot
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb)
+  return () => {
+    listeners.delete(cb)
+  }
+}
+
+export const useStore = () => useSyncExternalStore(subscribe, getSnapshot)

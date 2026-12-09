@@ -1,0 +1,8 @@
+# not part of the website
+apps-script
+supabase
+docs
+.impeccable
+dist
+node_modules
+*.local

@@ -1,0 +1,449 @@
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { dateKey, formatLong, formatShort, today } from '../data'
+import { interviewDays } from '../events'
+import { Dropdown } from './Dropdown'
+import { applicationGroups } from '../application'
+import { ApplicationSheet } from './ApplicationSheet'
+import { downloadResume as fetchResume, isAnnounced, linkFor, moveBooking, noLinkLabel, parseKey, reviewAccount, shortLink, slotsForEvent, updateBooking, useStore, type Booking, type InterviewStatus, type Result, type Role } from '../store'
+import { INTERVIEW_LABEL, INTERVIEW_STATUSES, NEEDS_REASON, RESULTS, RESULT_LABEL, formatPhone, formatStamp, initial } from './labels'
+import { IcClose } from './icons'
+import { Segmented } from './Segmented'
+
+type Props = {
+  email: string | null
+  store: ReturnType<typeof useStore>
+  onClose: () => void
+  toast: (t: string) => void
+  /** only an admin can move a candidate to another event */
+  role: Role
+}
+
+export function CandidateDrawer({ email, store, onClose, toast, role }: Props) {
+  useEffect(() => {
+    if (!email) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [email, onClose])
+
+  const account = email ? store.accounts.find((a) => a.email.toLowerCase() === email.toLowerCase()) : undefined
+
+  return (
+    <AnimatePresence>
+      {email && account && (
+        <>
+          <motion.div
+            className="adm-scrim"
+            onClick={onClose}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          />
+          <motion.aside
+            key="drawer"
+            className="adm-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`ข้อมูลผู้สมัคร ${account.name}`}
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 320, damping: 36 }}
+          >
+            {/* keyed so the decision form resets when another candidate opens */}
+            <DrawerBody key={account.email} email={account.email} store={store} onClose={onClose} toast={toast} role={role} />
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
+  )
+}
+
+function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'> & { email: string }) {
+  const a = store.accounts.find((x) => x.email.toLowerCase() === email.toLowerCase())!
+  const b = store.bookings.find((x) => x.email.toLowerCase() === email.toLowerCase())
+  const ev = b && store.events.find((e) => e.id === b.eventId)
+  const saved: Result = a.result ?? 'pending'
+  const [result, setResult] = useState<Result>(saved)
+  const [reason, setReason] = useState(a.reason ?? '')
+  const [err, setErr] = useState<string | null>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const [sheet, setSheet] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const app = store.applications.find((x) => x.email.toLowerCase() === email.toLowerCase())
+  // the application is long: parts fold, and only the job part is open to start with
+  const groups = app
+    ? [
+        ...applicationGroups(app),
+        { title: 'เรซูเม่', rows: [['ไฟล์', app.resume ? app.resume.name : 'ไม่ได้แนบ ระบบสร้างใบสมัครเป็น PDF ให้จากข้อมูลที่กรอก']] as [string, string][] },
+      ]
+    : []
+  const [openGroups, setOpenGroups] = useState<string[]>(['งานที่สมัคร'])
+  const toggle = (t: string) => setOpenGroups((o) => (o.includes(t) ? o.filter((x) => x !== t) : [...o, t]))
+  const allOpen = groups.length > 0 && openGroups.length >= groups.length
+
+  // the attached PDF if there is one; otherwise the sheet the system builds from the form
+  const downloadResume = async () => {
+    const blob = app?.resume ? await fetchResume(email) : null
+    if (!blob || !app?.resume) return setSheet(true)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = app.resume.name
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  useEffect(() => closeRef.current?.focus(), [])
+
+  const needsReason = NEEDS_REASON.includes(result)
+  const dirty = result !== saved || (needsReason && reason.trim() !== (a.reason ?? '').trim())
+
+  const save = () => {
+    if (needsReason && !reason.trim()) {
+      setErr(`กรุณาระบุเหตุผลที่${result === 'fail' ? 'ไม่ผ่าน' : 'ผ่าน'}`)
+      return
+    }
+    reviewAccount(a.email, result, needsReason ? reason.trim() : '')
+    setErr(null)
+    toast(`บันทึกผล “${RESULT_LABEL[result]}” ให้${a.name}แล้ว`)
+  }
+
+  const link = b ? linkFor(b) : ''
+
+  return (
+    <div className="adm-drawer-in">
+      <header className="adm-drawer-head">
+        <span className="adm-ava lg" aria-hidden>
+          {initial(a.name)}
+        </span>
+        <div className="adm-drawer-title">
+          <h2>{a.name}</h2>
+          <span className={`adm-badge r-${saved}`}>{RESULT_LABEL[saved]}</span>
+        </div>
+        <button ref={closeRef} className="adm-icon" onClick={onClose} aria-label="ปิด">
+          <IcClose width={18} height={18} />
+        </button>
+      </header>
+
+      <section className="adm-sec">
+        <h3>ข้อมูลติดต่อ</h3>
+        <dl className="adm-dl">
+          <dt>เบอร์โทร</dt>
+          <dd>{a.phone ? <a href={`tel:${a.phone}`}>{formatPhone(a.phone)}</a> : '—'}</dd>
+          <dt>อีเมล</dt>
+          <dd>
+            <a href={`mailto:${a.email}`}>{a.email}</a>
+          </dd>
+        </dl>
+      </section>
+
+      <section className="adm-sec">
+        <h3>การศึกษา</h3>
+        <dl className="adm-dl">
+          <dt>มหาวิทยาลัย</dt>
+          <dd>{a.university || '—'}</dd>
+          <dt>สาขา</dt>
+          <dd>{a.major || '—'}</dd>
+        </dl>
+      </section>
+
+      <section className="adm-sec">
+        <div className="adm-sec-head">
+          <h3>ใบสมัคร</h3>
+          {app && (
+            <button className="link-btn" onClick={() => setOpenGroups(allOpen ? [] : groups.map((g) => g.title))}>
+              {allOpen ? 'พับทั้งหมด' : 'ขยายทั้งหมด'}
+            </button>
+          )}
+        </div>
+        {app ? (
+          <>
+            {groups.map((g) => (
+              <AppGroup key={g.title} title={g.title} open={openGroups.includes(g.title)} onToggle={() => toggle(g.title)}>
+                <dl className="adm-dl">
+                  {g.rows.map(([k, v]) => (
+                    <Fragment key={k}>
+                      <dt>{k}</dt>
+                      <dd className="adm-pre">{v}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </AppGroup>
+            ))}
+            <div className="adm-save">
+              <button className="adm-btn" onClick={() => setSheet(true)}>
+                ดูใบสมัคร
+              </button>
+              <button className="adm-btn" onClick={() => void downloadResume()}>
+                ดาวน์โหลดเรซูเม่
+              </button>
+            </div>
+            <AnimatePresence>
+              {sheet && <ApplicationSheet key="sheet" application={app} eventName={ev?.name ?? ''} onClose={() => setSheet(false)} />}
+            </AnimatePresence>
+          </>
+        ) : (
+          <p className="adm-dim">ยังไม่มีใบสมัคร</p>
+        )}
+      </section>
+
+      <section className="adm-sec">
+        <h3>การสัมภาษณ์</h3>
+        {b ? (
+          <>
+            <dl className="adm-dl">
+              <dt>อีเวนต์</dt>
+              <dd>
+                {ev ? ev.name : '—'}
+                {role === 'admin' && !moving && (
+                  <button className="link-btn adm-move-btn" onClick={() => setMoving(true)}>
+                    เปลี่ยนอีเวนต์
+                  </button>
+                )}
+              </dd>
+              <dt>วันเวลา</dt>
+              <dd>
+                {formatLong(parseKey(b.date))}
+                <br />
+                {b.time}–{b.end} น. · คิว A{String(b.queue).padStart(2, '0')}
+              </dd>
+              <dt>ห้อง</dt>
+              <dd>
+                {link ? (
+                  <a href={link} target="_blank" rel="noreferrer">
+                    {shortLink(link)}
+                  </a>
+                ) : (
+                  <span className="adm-dim">{noLinkLabel(b)}</span>
+                )}
+                {link && !b.link && <small className="adm-dim"> · อัตโนมัติ</small>}
+              </dd>
+              {b.note && (
+                <>
+                  <dt>ข้อความจากผู้สมัคร</dt>
+                  <dd>“{b.note}”</dd>
+                </>
+              )}
+            </dl>
+            <AnimatePresence initial={false}>
+              {moving && (
+                <motion.div
+                  className="adm-move"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <MoveEvent
+                    booking={b}
+                    store={store}
+                    onCancel={() => setMoving(false)}
+                    onMoved={(name) => {
+                      setMoving(false)
+                      toast(`ย้าย${a.name}ไปอีเวนต์ ${name} แล้ว`)
+                    }}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <Segmented
+              label="สถานะการสัมภาษณ์"
+              value={b.status}
+              onChange={(s: InterviewStatus) => {
+                updateBooking(b.email, { status: s })
+                toast(`${a.name}: ${INTERVIEW_LABEL[s]}`)
+              }}
+              options={INTERVIEW_STATUSES.map((s: InterviewStatus) => ({
+                value: s,
+                label: INTERVIEW_LABEL[s],
+                tone: s === 'done' ? ('ok' as const) : s === 'noshow' ? ('bad' as const) : undefined,
+              }))}
+            />
+          </>
+        ) : (
+          <p className="adm-dim">ยังไม่ได้จองคิวสัมภาษณ์</p>
+        )}
+      </section>
+
+      <section className="adm-sec">
+        <h3>ผลพิจารณา</h3>
+        <Segmented
+          flush
+          label="ผลพิจารณา"
+          value={result}
+          onChange={(r) => {
+            setResult(r)
+            setErr(null)
+          }}
+          options={RESULTS.map((r) => ({
+            value: r,
+            label: RESULT_LABEL[r],
+            tone: r === 'pass' ? ('ok' as const) : r === 'fail' ? ('bad' as const) : undefined,
+          }))}
+        />
+
+        <AnimatePresence initial={false}>
+          {needsReason && (
+            <motion.label
+              className="adm-reason"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+            >
+              <span>เหตุผล{result === 'fail' ? 'ที่ไม่ผ่าน' : 'ที่ผ่าน'}</span>
+              <textarea
+                rows={3}
+                value={reason}
+                onChange={(e) => {
+                  setReason(e.target.value)
+                  setErr(null)
+                }}
+                placeholder="ผู้สมัครจะไม่เห็นข้อความนี้"
+              />
+            </motion.label>
+          )}
+        </AnimatePresence>
+
+        {err && (
+          <p className="adm-err" role="alert">
+            {err}
+          </p>
+        )}
+
+        <div className="adm-save">
+          <button className="btn-brand" onClick={save} disabled={!dirty}>
+            บันทึกผล
+          </button>
+          {a.reviewedAt && <small className="adm-dim">บันทึกล่าสุด {formatStamp(a.reviewedAt)}</small>}
+        </div>
+        {ev && (
+          <p className="adm-hint">
+            {isAnnounced(ev)
+              ? 'ผู้สมัครเห็นผลแล้ว ถ้าบันทึกผลใหม่ ผู้สมัครจะเห็นทันที'
+              : ev.announceAt
+                ? `ตั้งเวลาประกาศผลไว้ ${formatStamp(ev.announceAt)} ก่อนถึงเวลานั้นผู้สมัครยังไม่เห็นผล`
+                : 'ยังไม่ประกาศผล ผู้สมัครยังไม่เห็นผลนี้'}
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** an admin moves a booking to another event: pick the event, then a day and a time that still has a seat */
+function MoveEvent({
+  booking,
+  store,
+  onCancel,
+  onMoved,
+}: {
+  booking: Booking
+  store: ReturnType<typeof useStore>
+  onCancel: () => void
+  onMoved: (eventName: string) => void
+}) {
+  const others = store.events.filter((e) => e.id !== booking.eventId)
+  const [eventId, setEventId] = useState(others[0]?.id ?? '')
+  const ev = others.find((e) => e.id === eventId)
+  const days = ev ? interviewDays(ev).filter((d) => d >= today()) : []
+  const [dayKey, setDayKey] = useState('')
+  const day = days.find((d) => dateKey(d) === dayKey) ?? days[0]
+  const slots = ev && day ? slotsForEvent(ev, day, booking.email).filter((s) => !s.taken) : []
+  const [time, setTime] = useState('')
+  const slot = slots.find((s) => s.time === time) ?? slots[0]
+
+  if (others.length === 0) {
+    return (
+      <div className="adm-move-in">
+        <p className="adm-dim">ยังไม่มีอีเวนต์อื่นให้ย้ายไป</p>
+        <button className="adm-link" onClick={onCancel}>
+          ปิด
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="adm-move-in">
+      <Dropdown
+        label="อีเวนต์ที่จะย้ายไป"
+        options={others.map((e) => ({ value: e.id, label: e.name, hint: e.active ? undefined : 'ปิดรับสมัครแล้ว', muted: !e.active }))}
+        value={eventId}
+        onChange={(v) => {
+          setEventId(v)
+          setDayKey('')
+          setTime('')
+        }}
+      />
+      {days.length === 0 ? (
+        <p className="adm-dim">อีเวนต์นี้ไม่มีวันสัมภาษณ์เหลือแล้ว</p>
+      ) : (
+        <div className="adm-two">
+          <Dropdown
+            label="วันสัมภาษณ์"
+            options={days.map((d) => ({ value: dateKey(d), label: formatShort(d) }))}
+            value={day ? dateKey(day) : ''}
+            onChange={(v) => {
+              setDayKey(v)
+              setTime('')
+            }}
+          />
+          {slots.length > 0 ? (
+            <Dropdown
+              label="เวลา"
+              options={slots.map((s) => ({ value: s.time, label: `${s.time}–${s.end} น.`, hint: `ว่าง ${s.left} ที่` }))}
+              value={slot?.time ?? ''}
+              onChange={setTime}
+            />
+          ) : (
+            <p className="adm-dim">วันนี้คิวเต็มแล้ว</p>
+          )}
+        </div>
+      )}
+      <div className="adm-save">
+        <button
+          className="btn-brand"
+          disabled={!ev || !day || !slot}
+          onClick={() => {
+            if (!ev || !day || !slot) return
+            moveBooking(booking.email, ev.id, dateKey(day), slot)
+            onMoved(ev.name)
+          }}
+        >
+          ย้ายอีเวนต์
+        </button>
+        <button className="adm-link" onClick={onCancel}>
+          ยกเลิก
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function AppGroup({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div className={`adm-app-group ${open ? 'open' : ''}`}>
+      <button type="button" className="adm-app-head" aria-expanded={open} onClick={onToggle}>
+        <span>{title}</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            className="adm-app-body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <div className="adm-app-inner">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
