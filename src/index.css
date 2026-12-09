@@ -1777,6 +1777,14 @@ button:disabled {
   font-size: 14px;
 }
 
+/* when cancelling or moving closes */
+.wait-lock {
+  margin: 0 0 14px;
+  color: var(--on-dark-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .res-hero {
   position: relative;
   margin: 6px 0 22px;

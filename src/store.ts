@@ -501,7 +501,10 @@ export function eventAvailability(ev: EventDef, email?: string): { state: EventS
 
 export const findBooking = (email: string) => state.bookings.find((b) => same(b.email, email))
 
-export type BookError = 'full' | 'closed' | 'failed'
+/** a candidate cannot cancel or move a booking once the interview is this close */
+export const CANCEL_LOCK_MS = 24 * 3600e3
+
+export type BookError = 'full' | 'closed' | 'locked' | 'failed'
 
 /** a candidate books (or moves) their own queue. The server checks the seat is still free. */
 export async function saveBooking(b: Booking): Promise<BookError | null> {
@@ -516,7 +519,13 @@ export async function saveBooking(b: Booking): Promise<BookError | null> {
     })
     if (error) {
       await reload(['slot_usage', 'bookings'])
-      return error.message.includes('slot_full') ? 'full' : error.message.includes('event_closed') ? 'closed' : 'failed'
+      return error.message.includes('slot_full')
+        ? 'full'
+        : error.message.includes('event_closed')
+          ? 'closed'
+          : error.message.includes('too_late')
+            ? 'locked'
+            : 'failed'
     }
   } catch {
     return 'failed'
@@ -539,10 +548,25 @@ export function moveBooking(email: string, eventId: string, date: string, slot: 
   if (ev && app) saveApplication(email, { ...app, positionType: ev.name, positionApplied: '' })
 }
 
-export function removeBooking(email: string) {
+/**
+ * A candidate cancels their own booking. Resolves false when the server refused (the interview is inside the
+ * 24 hours, or the booking was already gone): a refused delete is not an error to the database, it just removes nothing.
+ */
+export async function removeBooking(email: string): Promise<boolean> {
   state.bookings = state.bookings.filter((b) => !same(b.email, email))
   emit()
-  void remote(() => supabase.from('bookings').delete().eq('email', lower(email)), ['bookings', 'slot_usage'])
+  try {
+    const { data, error } = await supabase.from('bookings').delete().eq('email', lower(email)).select('email')
+    if (!error && data.length > 0) {
+      await reload(['slot_usage'])
+      return true
+    }
+    if (error) console.error(error)
+  } catch (e) {
+    console.error(e)
+  }
+  await reload(['bookings', 'slot_usage']) // put the booking back on screen
+  return false
 }
 
 // ---------- applications: a candidate's profile (filled at registration) plus the job answers of their latest booking ----------

@@ -268,6 +268,11 @@ export default function App() {
                 setStep(3)
                 return false
               }
+              if (problem === 'locked') {
+                toast('เลื่อนนัดไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป ติดต่อ hr@comm7.co')
+                setStep(WAIT)
+                return false
+              }
               if (problem) {
                 toast(problem === 'closed' ? 'ภาคนี้ปิดรับจองแล้ว' : 'จองไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง')
                 return false
@@ -309,8 +314,12 @@ export default function App() {
               setSlot(null)
               setStep(2)
             }}
-            onCancel={() => {
-              if (user) removeBooking(user.email)
+            onCancel={async () => {
+              if (!user) return
+              if (!(await removeBooking(user.email))) {
+                toast('ยกเลิกไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป ติดต่อ hr@comm7.co')
+                return
+              }
               setEventId(null)
               setDate(null)
               setSlot(null)

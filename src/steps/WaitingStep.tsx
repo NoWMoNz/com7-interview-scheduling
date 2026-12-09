@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Copy } from '../components/icons'
 import { formatShort, interviewDateTime, queueCode, type Slot } from '../data'
 import { formatAnnounceAt, type EventDef } from '../events'
-import { bookableDays, shortLink, type InterviewStatus } from '../store'
+import { CANCEL_LOCK_MS, bookableDays, shortLink, type InterviewStatus } from '../store'
 
 type Props = {
   event: EventDef
@@ -68,6 +68,9 @@ export function WaitingStep({ event, date, slot, meet, meetWaiting, status, anno
   // (the countdown ticks every second, so this is re-read as the interview time passes)
   const over = status === 'done' || (status === 'waiting' && now >= interviewDateTime(date, slot.end).getTime())
   const phase = status === 'noshow' ? 'noshow' : over ? 'over' : 'upcoming'
+  // cancelling or moving closes 24 hours before the interview (the database enforces it too)
+  const lockAt = new Date(target.getTime() - CANCEL_LOCK_MS)
+  const locked = phase === 'upcoming' && now >= lockAt.getTime()
 
   useEffect(() => {
     if (phase !== 'upcoming') return
@@ -248,11 +251,17 @@ export function WaitingStep({ event, date, slot, meet, meetWaiting, status, anno
         </ul>
       </div>
 
+      <p className="wait-lock">
+        {locked
+          ? 'ยกเลิกหรือเลื่อนนัดไม่ได้แล้ว เพราะเหลือไม่ถึง 24 ชั่วโมงก่อนสัมภาษณ์ ถ้ามีเหตุจำเป็นติดต่อ hr@comm7.co'
+          : `ยกเลิกหรือเลื่อนนัดได้ถึง ${formatShort(lockAt)} ${String(lockAt.getHours()).padStart(2, '0')}:${String(lockAt.getMinutes()).padStart(2, '0')} น. (ก่อนสัมภาษณ์ 24 ชั่วโมง)`}
+      </p>
+
       <div className="actions">
-        <button className="link-btn danger" onClick={onCancel}>
+        <button className="link-btn danger" onClick={onCancel} disabled={locked}>
           ยกเลิกคิว
         </button>
-        <button className="link-btn" onClick={onReschedule}>
+        <button className="link-btn" onClick={onReschedule} disabled={locked}>
           เลื่อนนัด
         </button>
         <motion.button className="btn-brand" whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }} onClick={() => toast('เพิ่มนัดลงปฏิทินแล้ว')}>
