@@ -2,6 +2,8 @@
 
 Online interview booking for internship candidates, plus an admin area for HR. Candidates register, pick a region and a time slot, and get a Google Meet room made automatically. HR runs the queue, records decisions and announces results.
 
+Live: https://com7-interview-scheduling.vercel.app (HR area at `/#/admin`). Every push to `main` deploys to production.
+
 Stack: Vite, React, TypeScript, Framer Motion · Supabase (Postgres, Auth, Storage, Edge Functions, Realtime) · Google Apps Script (Calendar + Meet) · hosted on Vercel.
 
 ```
