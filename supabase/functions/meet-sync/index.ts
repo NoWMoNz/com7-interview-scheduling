@@ -65,13 +65,14 @@ type BookingRow = {
   meet_event_id: string | null
   meet_url: string | null
   meet_attempts: number
+  booked_at: string
 }
 
 /** make, or move, the room of one booking; records the attempt and leaves the booking pending until it works */
 async function sync(cfg: Config, email: string) {
   const { data: b } = await admin
     .from('bookings')
-    .select('email, event_id, date, time, end_time, queue, note, meet_event_id, meet_url, meet_attempts')
+    .select('email, event_id, date, time, end_time, queue, note, meet_event_id, meet_url, meet_attempts, booked_at')
     .eq('email', email)
     .maybeSingle<BookingRow>()
   if (!b) return { ok: true, skipped: 'no booking' }
@@ -99,6 +100,9 @@ async function sync(cfg: Config, email: string) {
       .join('\n'),
     start: at(b.date, b.time),
     end: at(b.date, b.end_time),
+    // identifies this booking: if an earlier try already made the event but its answer was lost, the script reuses it
+    // instead of making a second one (booked_at changes with every new booking, so a re-booking never matches an old event)
+    key: `${email}|${b.booked_at}`,
     // sample and test addresses can never receive mail: inviting them would only bounce back to the calendar owner
     attendees: UNDELIVERABLE.test(email) ? [] : [email],
   }
