@@ -31,7 +31,7 @@ npm test
 - **Candidate flow** (`/`): sign in or register, choose a region, a day and a slot, confirm, then wait in a room with a countdown and the Meet link. One active booking per candidate. A seat is a database constraint: two people can never take the last seat.
 - **HR admin** (`/#/admin`): dashboard, events (regions) and their slots, the interview queue per day, candidates with their full application and resume, announcing results, attaching links by hand, and user management. Interviewers see only the queue and candidates.
 - **Results stay private** until HR announces an event. This is enforced by row level security, not just hidden in the UI.
-- **Meet**: a booking, a move or a cancel fires a database trigger, which calls `meet-sync`, which asks the Apps Script to create, move or delete one Calendar event with a Meet room. Google emails the invite.
+- **Meet**: a booking, a move or a cancel fires a database trigger, which calls `meet-sync`, which asks the Apps Script to create, move or delete one Calendar event with a Meet room. Google emails the invite. If Apps Script fails (quota, overload), a cron job calls `meet-sync` every minute to retry: rooms up to 6 times with growing waits, deletions up to 12 times (they are tracked in `meet_cleanup`, since the booking row is already gone). A room that still fails is marked failed and HR attaches a link by hand.
 - **Speed**: screens read an in-memory copy (`src/store.ts`) and writes go to the server in the background; Realtime keeps other people's changes in sync. The admin screens are a separate download.
 
 Slot generation lives in `src/events.ts`, the application form rules in `src/application.ts`.
