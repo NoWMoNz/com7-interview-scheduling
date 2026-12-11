@@ -415,9 +415,9 @@ export type Registration = {
 }
 
 /** what HR's applicant sheet says about a national ID (see supabase/functions/_shared/roster.ts) */
-export type RosterProblem = 'not_listed' | 'interview_failed' | 'id_taken' | 'unavailable'
+export type RosterProblem = 'interview_failed' | 'id_taken' | 'unavailable'
 export type RegisterError = AuthError | RosterProblem
-const ROSTER_PROBLEMS: string[] = ['not_listed', 'interview_failed', 'id_taken', 'unavailable']
+const ROSTER_PROBLEMS: string[] = ['interview_failed', 'id_taken', 'unavailable']
 
 async function callRegister(r: Registration, checkOnly: boolean): Promise<RegisterError | null> {
   try {
@@ -636,18 +636,19 @@ export const CANCEL_LOCK_MS = 24 * 3600e3
 
 /**
  * What the applicant sheet allows the signed-in candidate: `region` is the only region they may book ('' = any, HR
- * has not placed them yet). The sheet is read live; the answer is also what book_slot checks on the server.
+ * has not placed them yet, or they are not on the sheet yet). The sheet is read live; the answer is also what
+ * book_slot checks on the server.
  */
 export type RosterCheck =
   | { status: 'ok'; region: string }
-  | { status: 'not_listed' | 'failed' | 'no_id' | 'unavailable' }
+  | { status: 'failed' | 'no_id' | 'unavailable' }
 
 export async function checkRoster(): Promise<RosterCheck> {
   try {
     const { data, error } = await supabase.functions.invoke('roster-check', { body: {} })
     if (error || !data?.status) return { status: 'unavailable' }
     if (data.status === 'ok') return { status: 'ok', region: typeof data.region === 'string' ? data.region : '' }
-    return ['not_listed', 'failed', 'no_id'].includes(data.status) ? { status: data.status } : { status: 'unavailable' }
+    return ['failed', 'no_id'].includes(data.status) ? { status: data.status } : { status: 'unavailable' }
   } catch {
     return { status: 'unavailable' }
   }
@@ -684,7 +685,7 @@ export async function saveBooking(b: Booking): Promise<BookError | null> {
             ? 'locked'
             : error.message.includes('roster_region')
               ? 'region'
-              : /roster_(failed|not_listed)/.test(error.message)
+              : error.message.includes('roster_failed')
                 ? 'rejected'
                 : error.message.includes('roster_unchecked')
                   ? 'unchecked'

@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   if (!EMAIL_RE.test(email) || !name || password.length < 6 || password.length > 72 || nationalId.length !== 13)
     return reply({ ok: false, error: 'invalid' })
 
-  // one account per person, and only people on the sheet who did not fail the interview
+  // one account per person; only a ไม่ผ่าน on the sheet stops them (not being on the sheet yet = a new applicant, fine)
   const { data: taken } = await admin.from('candidates').select('email').eq('national_id', nationalId).neq('email', email).maybeSingle()
   if (taken) return reply({ ok: false, error: 'id_taken' })
   let roster
@@ -47,8 +47,7 @@ Deno.serve(async (req) => {
     console.error(e)
     return reply({ ok: false, error: 'unavailable' })
   }
-  if (!roster.listed) return reply({ ok: false, error: 'not_listed' })
-  if (roster.failed) return reply({ ok: false, error: 'interview_failed' })
+  if (roster.listed && roster.failed) return reply({ ok: false, error: 'interview_failed' })
 
   const { data: existing } = await admin.from('candidates').select('email, user_id').eq('email', email).maybeSingle()
   if (existing?.user_id) return reply({ ok: false, error: 'exists' })

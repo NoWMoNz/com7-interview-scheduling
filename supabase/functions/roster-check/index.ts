@@ -34,7 +34,8 @@ Deno.serve(async (req) => {
     return reply({ status: 'unavailable' })
   }
   await saveRosterStatus(admin, email, roster)
-  if (!roster.listed) return reply({ status: 'not_listed' })
+  // not on the sheet yet = a new applicant who has not interviewed: no restriction, like a row HR has not filled in
+  if (!roster.listed) return reply({ status: 'ok', region: '' })
   if (roster.failed) return reply({ status: 'failed' })
   return reply({ status: 'ok', region: roster.region })
 })
