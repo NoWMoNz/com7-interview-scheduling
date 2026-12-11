@@ -106,8 +106,28 @@ export function AdminApp() {
     void signOut()
   }
 
+  // an interviewer works one region at a time: only the regions picked for them on the event page. The server
+  // already hides the rest of their data (see the interviewers_see_own_region migration); this keeps the lists to match.
+  const mine =
+    me.role === 'admin'
+      ? null
+      : new Set([...store.interviewers].filter(([, ids]) => ids.includes(me.userId)).map(([event]) => event))
+  const view = mine ? { ...store, events: store.events.filter((e) => mine.has(e.id)) } : store
+  const noRegion = !!mine && mine.size === 0
+
   // an event that was deleted since it was picked means "all"
-  const eventId = pickedEvent !== 'all' && store.events.some((e) => e.id === pickedEvent) ? pickedEvent : 'all'
+  const eventId = pickedEvent !== 'all' && view.events.some((e) => e.id === pickedEvent) ? pickedEvent : 'all'
+
+  const noRegionNotice = (
+    <section className="adm-page">
+      <div className="adm-panel">
+        <div className="adm-empty">
+          <strong>ยังไม่ได้ถูกกำหนดภาค</strong>
+          <span>แอดมินเลือกผู้สัมภาษณ์ของแต่ละภาคได้ที่หน้าอีเวนต์ เมื่อคุณถูกเพิ่มเข้าภาคไหน คิวและผู้สมัครของภาคนั้นจะขึ้นที่นี่</span>
+        </div>
+      </div>
+    </section>
+  )
 
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(me.role)) })).filter((g) => g.items.length > 0)
   const allowed = groups.flatMap((g) => g.items)
@@ -139,7 +159,7 @@ export function AdminApp() {
                   <span className="adm-nav-in">
                     <n.icon width={20} height={20} />
                     <span className="adm-nav-text">{n.label}</span>
-                    {n.id === 'candidates' && <small>{store.accounts.length}</small>}
+                    {n.id === 'candidates' && <small>{view.accounts.length}</small>}
                   </span>
                 </button>
               ))}
@@ -180,9 +200,10 @@ export function AdminApp() {
           >
             {spot && current !== 'dashboard' && <SpotBar spot={spot} onClear={() => setSpot(null)} />}
             {current === 'dashboard' && <DashboardPage store={store} eventId={eventId} onEvent={setPickedEvent} onGo={goTo} />}
-            {current === 'queue' && (
+            {current === 'queue' && noRegion && noRegionNotice}
+            {current === 'queue' && !noRegion && (
               <QueuePage
-                store={store}
+                store={view}
                 day={day}
                 onDay={setDay}
                 eventId={eventId}
@@ -193,9 +214,10 @@ export function AdminApp() {
                 spot={spot}
               />
             )}
-            {current === 'candidates' && (
+            {current === 'candidates' && noRegion && noRegionNotice}
+            {current === 'candidates' && !noRegion && (
               <CandidatesPage
-                store={store}
+                store={view}
                 eventId={eventId}
                 onEvent={setPickedEvent}
                 onOpen={setOpen}
@@ -218,12 +240,12 @@ export function AdminApp() {
       </main>
 
       <Mascot
-        store={store}
+        store={view}
         role={me.role}
         onGo={goTo}
       />
 
-      <CandidateDrawer email={open} store={store} onClose={() => setOpen(null)} toast={toast} role={me.role} />
+      <CandidateDrawer email={open} store={view} onClose={() => setOpen(null)} toast={toast} role={me.role} />
       <Toasts items={toasts} />
     </div>
   )

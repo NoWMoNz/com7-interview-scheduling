@@ -8,6 +8,7 @@ import { IcClose, IcEdit, IcPlus, IcTrash } from './icons'
 import { useScrollToSpot } from './SpotBar'
 import type { Spot } from './insights'
 import { formatStamp } from './labels'
+import { InterviewerPicker } from './InterviewerPicker'
 import { AdmDate, AdmSuggest, AdmTime } from './Pickers'
 
 type Props = {
@@ -367,9 +368,6 @@ function EventForm({
     }
   }
 
-  const toggleWho = (id: string) => setWho((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]))
-  const invitable = [...staff].sort((a, b) => a.name.localeCompare(b.name, 'th'))
-
 
   const field = (label: string, key: 'bookFrom' | 'bookUntil' | 'interviewFrom' | 'interviewTo' | 'dayStart' | 'dayEnd' | 'minutes' | 'capacity', type: 'date' | 'time' | 'number', extra: { min?: number; max?: number; suffix?: string } = {}) => {
     if (type === 'date' || type === 'time') {
@@ -475,16 +473,7 @@ function EventForm({
         <fieldset className="adm-fs">
           <legend>ผู้สัมภาษณ์ของภาคนี้</legend>
           <small className="adm-dim">ทุกคนที่เลือกจะได้รับเชิญเข้าทุกนัดสัมภาษณ์ของภาคนี้ นัดจะขึ้นใน Google Calendar ของเขาพร้อมลิงก์ห้อง</small>
-          <div className="adm-who">
-            {invitable.map((s) => (
-              <label key={s.userId} className={`adm-check ${s.email ? '' : 'off'}`}>
-                <input type="checkbox" checked={who.includes(s.userId)} onChange={() => toggleWho(s.userId)} disabled={!s.email && !who.includes(s.userId)} />
-                <span>
-                  {s.name} <em className="adm-dim">{s.email ?? 'ยังไม่มีอีเมล (เพิ่มในเมนูจัดการผู้ใช้)'}</em>
-                </span>
-              </label>
-            ))}
-          </div>
+          <InterviewerPicker staff={staff} value={who} onChange={setWho} />
         </fieldset>
 
         <label className="adm-check">

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { dateKey } from '../data'
 import { linkFor, noLinkLabel, setLinks, shortLink, useStore } from '../store'
 import { Confirm } from './Confirm'
-import { DayNav } from './DayNav'
+import { DayCalendar, DayHeading, useDayCounts } from './DayCalendar'
 import { EventSelect } from './EventSelect'
 import { IcLink } from './icons'
 
@@ -36,6 +36,7 @@ export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props)
   const [askAll, setAskAll] = useState(false)
 
   const key = dateKey(day)
+  const counts = useDayCounts(store.bookings, eventId)
   const people = useMemo(() => new Map(store.accounts.map((a) => [a.email.toLowerCase(), a])), [store.accounts])
   const rows = useMemo(
     () =>
@@ -81,126 +82,138 @@ export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props)
           <h1>แนบลิงก์สัมภาษณ์</h1>
           <p className="adm-sub">ทุกคนมีห้อง Google Meet อัตโนมัติ แนบลิงก์ใหม่เมื่ออยากใช้ห้องอื่น ผู้สมัครเห็นลิงก์ล่าสุดทันที</p>
         </div>
-        <DayNav day={day} onDay={onDay} />
       </header>
 
-      <div className="adm-tools">
-        <EventSelect events={store.events} value={eventId} onChange={onEvent} />
-      </div>
+      <div className="adm-split">
+        <aside className="adm-split-side">
+          <DayCalendar day={day} onDay={onDay} counts={counts} />
+        </aside>
 
-      <div className="adm-linkbar">
-        <label className="adm-linkbar-field">
-          <span className="sr-only">ลิงก์สัมภาษณ์</span>
-          <IcLink width={18} height={18} />
-          <input
-            className={`adm-search ${err ? 'bad' : ''}`}
-            type="url"
-            inputMode="url"
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value)
-              setErr(null)
-            }}
-            placeholder="วางลิงก์ เช่น https://meet.google.com/abc-defg-hij"
-          />
-        </label>
-        <button
-          className="adm-btn primary"
-          disabled={visiblePicked.length === 0}
-          onClick={() => attach(visiblePicked.map((b) => b.email))}
-        >
-          แนบให้ที่เลือก{visiblePicked.length > 0 && ` (${visiblePicked.length})`}
-        </button>
-        <button
-          className="adm-btn"
-          disabled={rows.length === 0}
-          onClick={() => {
-            const problem = checkUrl(url)
-            if (problem) return setErr(problem)
-            setAskAll(true)
-          }}
-        >
-          แนบให้ทั้งวัน
-        </button>
-      </div>
-      <AnimatePresence initial={false}>
-        {err && (
-          <motion.p
-            className="adm-err adm-err-bar"
-            role="alert"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-          >
-            {err}
-          </motion.p>
-        )}
-      </AnimatePresence>
+        <div className="adm-split-main">
+          <DayHeading day={day} count={rows.length} />
 
-      <div className="adm-panel">
-        {rows.length === 0 ? (
-          <div className="adm-empty">
-            <strong>ยังไม่มีคิวสัมภาษณ์ในวันนี้</strong>
-            <span>ลองเลื่อนไปดูวันอื่นด้วยลูกศรด้านบน</span>
+          <div className="adm-tools">
+            <EventSelect events={store.events} value={eventId} onChange={onEvent} />
           </div>
-        ) : (
-          <>
-            <div className="adm-links-head">
-              <label className="adm-check">
-                <input
-                  type="checkbox"
-                  checked={allOn}
-                  ref={(el) => {
-                    if (el) el.indeterminate = visiblePicked.length > 0 && !allOn
-                  }}
-                  onChange={() => setPicked(allOn ? new Set() : new Set(rows.map((b) => b.email)))}
-                />
-                <span>เลือกทั้งหมด</span>
-              </label>
-              <span className="adm-dim">
-                {rows.length} คิว · แนบเอง {custom} · อัตโนมัติ {rows.length - custom}
-              </span>
-            </div>
-            <ul className="adm-links">
-              {rows.map((b) => {
-                const p = people.get(b.email.toLowerCase())
-                const link = linkFor(b)
-                const on = picked.has(b.email)
-                return (
-                  <li key={b.email} className={on ? 'on' : ''}>
-                    <label className="adm-check">
-                      <input type="checkbox" checked={on} onChange={() => toggle(b.email)} />
-                      <span className="adm-q-code">A{String(b.queue).padStart(2, '0')}</span>
-                      <span className="adm-links-time">{b.time}</span>
-                      <span className="adm-links-who">{p?.name ?? b.email}</span>
-                    </label>
-                    {link ? (
-                      <a className="adm-links-url" href={link} target="_blank" rel="noreferrer" title={link}>
-                        {shortLink(link)}
-                      </a>
-                    ) : (
-                      <span className="adm-links-url adm-dim">{noLinkLabel(b)}</span>
-                    )}
-                    <span className={`adm-badge ${b.link ? 'r-pass' : 'r-pending'}`}>{b.link ? 'แนบเอง' : 'อัตโนมัติ'}</span>
-                    {b.link ? (
-                      <button
-                        className="adm-link"
-                        onClick={() => {
-                          setLinks([b.email], undefined)
-                          toast(`${p?.name ?? b.email}: กลับไปใช้ลิงก์อัตโนมัติ`)
-                        }}
-                      >
-                        คืนค่าอัตโนมัติ
-                      </button>
-                    ) : (
-                      <span />
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </>
-        )}
+
+          <div className="adm-linkbar">
+            <label className="adm-linkbar-field">
+              <span className="sr-only">ลิงก์สัมภาษณ์</span>
+              <IcLink width={18} height={18} />
+              <input
+                className={`adm-search ${err ? 'bad' : ''}`}
+                type="url"
+                inputMode="url"
+                value={url}
+                onChange={(e) => {
+                  setUrl(e.target.value)
+                  setErr(null)
+                }}
+                placeholder="วางลิงก์ เช่น https://meet.google.com/abc-defg-hij"
+              />
+            </label>
+            <button
+              className="adm-btn primary"
+              disabled={visiblePicked.length === 0}
+              onClick={() => attach(visiblePicked.map((b) => b.email))}
+            >
+              แนบให้ที่เลือก
+              {visiblePicked.length > 0 && ` (${visiblePicked.length})`}
+            </button>
+            <button
+              className="adm-btn"
+              disabled={rows.length === 0}
+              onClick={() => {
+                const problem = checkUrl(url)
+                if (problem) return setErr(problem)
+                setAskAll(true)
+              }}
+            >
+              แนบให้ทั้งวัน
+            </button>
+          </div>
+          <AnimatePresence initial={false}>
+            {err && (
+              <motion.p
+                className="adm-err adm-err-bar"
+                role="alert"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+              >
+                {err}
+              </motion.p>
+            )}
+          </AnimatePresence>
+
+          <div className="adm-panel">
+            {rows.length === 0 ? (
+              <div className="adm-empty">
+                <strong>ยังไม่มีคิวสัมภาษณ์ในวันนี้</strong>
+                <span>เลือกวันที่มีตัวเลขในปฏิทินเพื่อดูคิว</span>
+              </div>
+            ) : (
+              <>
+                <div className="adm-links-head">
+                  <label className="adm-check">
+                    <input
+                      type="checkbox"
+                      checked={allOn}
+                      ref={(el) => {
+                        if (el) el.indeterminate = visiblePicked.length > 0 && !allOn
+                      }}
+                      onChange={() => setPicked(allOn ? new Set() : new Set(rows.map((b) => b.email)))}
+                    />
+                    <span>เลือกทั้งหมด</span>
+                  </label>
+                  <span className="adm-dim">
+                    {rows.length} คิว · แนบเอง {custom} · อัตโนมัติ {rows.length - custom}
+                  </span>
+                </div>
+                <ul className="adm-links">
+                  {rows.map((b) => {
+                    const p = people.get(b.email.toLowerCase())
+                    const link = linkFor(b)
+                    const on = picked.has(b.email)
+                    return (
+                      <li key={b.email} className={on ? 'on' : ''}>
+                        <label className="adm-check">
+                          <input type="checkbox" checked={on} onChange={() => toggle(b.email)} />
+                          <span className="adm-q-code">A{String(b.queue).padStart(2, '0')}</span>
+                          <span className="adm-links-time">{b.time}</span>
+                          <span className="adm-links-who">{p?.name ?? b.email}</span>
+                        </label>
+                        {link ? (
+                          <a className="adm-links-url" href={link} target="_blank" rel="noreferrer" title={link}>
+                            {shortLink(link)}
+                          </a>
+                        ) : (
+                          <span className="adm-links-url adm-dim">{noLinkLabel(b)}</span>
+                        )}
+                        <span className={`adm-badge ${b.link ? 'r-pass' : 'r-pending'}`}>
+                          {b.link ? 'แนบเอง' : 'อัตโนมัติ'}
+                        </span>
+                        {b.link ? (
+                          <button
+                            className="adm-link"
+                            onClick={() => {
+                              setLinks([b.email], undefined)
+                              toast(`${p?.name ?? b.email}: กลับไปใช้ลิงก์อัตโนมัติ`)
+                            }}
+                          >
+                            คืนค่าอัตโนมัติ
+                          </button>
+                        ) : (
+                          <span />
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       <Confirm
