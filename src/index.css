@@ -146,17 +146,6 @@ button:disabled {
   position: relative;
 }
 
-.btn-dark {
-  margin-left: 14px;
-  padding: 11px 22px;
-  background: var(--rail);
-  color: #fff;
-  border: 0;
-  border-radius: 999px;
-  font-family: var(--display);
-  font-size: 15px;
-}
-
 /* ------------------------------------------------------------------ hero */
 
 .hero {
@@ -1476,10 +1465,6 @@ button:disabled {
     display: none;
   }
 
-  .btn-dark {
-    margin-left: 0;
-  }
-
   .hero {
     grid-template-columns: minmax(0, 1fr);
     padding: 0 20px;
@@ -1625,12 +1610,6 @@ button:disabled {
     font-size: 17px;
   }
 
-  .btn-dark {
-    flex: none;
-    padding: 10px 18px;
-    white-space: nowrap;
-  }
-
   .ill {
     max-width: 190px;
   }
@@ -1759,6 +1738,43 @@ button:disabled {
   margin: 0;
   padding: 24px 0 6px;
   color: var(--on-dark-2);
+}
+
+/* the applicant sheet places each candidate in one region: that card leads, the others stay visible but muted */
+.evcard.mine {
+  border-color: rgba(111, 219, 92, 0.55);
+}
+
+.evcard.notmine {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.evcard.notmine > span:not(.ev-foot) {
+  opacity: 0.45;
+}
+
+.evcard.notmine:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.ev-note {
+  margin: -6px 0 14px;
+  color: var(--hl);
+  font-size: 14px;
+}
+
+.ev-warn {
+  margin: -4px 0 14px;
+}
+
+.ev-blocked {
+  margin: 0;
+  padding: 18px 18px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  color: #fff;
+  line-height: 1.6;
 }
 
 /* -------------------------------------------------------------- results (announcement) */
@@ -2672,5 +2688,630 @@ button:disabled {
 
   .hero.filling .hero-main {
     padding-top: 12px;
+  }
+}
+
+/* ---------------------------------------------------------------- header menus */
+
+.pop-wrap {
+  position: relative;
+  margin-left: 8px;
+}
+
+.nav-link.on {
+  background: #eeeef3;
+  border-radius: 999px;
+}
+
+/* a phone hides the header links: a visitor gets them from this button, a signed-in person from the name menu */
+.menu-btn {
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #eeeef3;
+  color: var(--ink);
+  border: 0;
+  border-radius: 50%;
+  transition: background-color 0.2s;
+}
+
+.menu-btn:hover,
+.menu-btn[aria-expanded='true'] {
+  background: #e2e2ea;
+}
+
+.pop-item.m-only {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .menu-btn {
+    display: inline-grid;
+  }
+
+  .pop-item.m-only {
+    display: flex;
+  }
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 18px 5px 5px;
+  background: #eeeef3;
+  color: var(--ink);
+  border: 0;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 15px;
+  transition: background-color 0.2s;
+}
+
+.user-chip:hover,
+.user-chip[aria-expanded='true'] {
+  background: #e2e2ea;
+}
+
+.user-dot {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--brand);
+  color: var(--ink);
+  border-radius: 50%;
+  font-weight: 500;
+}
+
+.user-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the menu under the name chip: white like the header it hangs from, rows light up like the header links */
+.pop {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  z-index: 30;
+  width: 300px;
+  padding: 10px;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 28px;
+  box-shadow: 0 20px 50px rgba(34, 37, 43, 0.14);
+  transform-origin: top right;
+}
+
+.pop-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 10px 12px 14px;
+  border-bottom: 1.5px solid #eeeef3;
+}
+
+.pop-user .user-dot {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  font-family: var(--display);
+  font-size: 18px;
+}
+
+.pop-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.pop-note {
+  margin: 2px 0 0;
+  color: var(--gray);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pop-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  background: none;
+  color: var(--ink);
+  border: 0;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 15px;
+  text-align: left;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.pop-item svg {
+  flex: none;
+  color: var(--gray);
+  transition: color 0.15s;
+}
+
+.pop-item:hover {
+  background: #eeeef3;
+}
+
+.pop-item:hover svg {
+  color: var(--ink);
+}
+
+.pop-item.danger {
+  margin-top: 4px;
+  color: #b3372b;
+}
+
+.pop-item.danger svg {
+  color: currentColor;
+}
+
+.pop-item.danger:hover {
+  background: #fbe5e1;
+}
+
+@media (max-width: 900px) {
+  .user-name {
+    display: none;
+  }
+
+  .user-chip {
+    padding-right: 5px;
+  }
+
+  .pop {
+    width: min(300px, calc(100vw - 48px));
+  }
+}
+
+/* ---------------------------------------------------------------- pages opened from the header */
+
+.mypage {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  margin-top: 40px;
+}
+
+/* the application page animates its own height: the gap above sits outside it */
+.mypage-slot {
+  margin-top: 40px;
+}
+
+.mypage.inner {
+  margin-top: 0;
+}
+
+.back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -12px 0 -20px;
+  padding: 8px 14px 8px 8px;
+  background: none;
+  color: var(--gray);
+  border: 0;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 15px;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.back-link:hover {
+  background: #eaeaee;
+  color: var(--ink);
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 9px 18px;
+  background: transparent;
+  color: #fff;
+  border: 1.5px solid var(--edge);
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 15px;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.pill-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: #fff;
+}
+
+.btn-brand.sm {
+  padding: 10px 20px;
+  font-size: 16px;
+}
+
+/* the interview as a ticket: queue code on the stub, the rest on the body */
+
+.tix {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  padding: 0;
+}
+
+.tix-code {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 28px 12px;
+  border-right: 2px dashed rgba(255, 255, 255, 0.24);
+  font-family: var(--display);
+}
+
+.tix-code span {
+  color: var(--on-dark-2);
+  font-size: 14px;
+}
+
+.tix-code b {
+  color: var(--hl);
+  font-weight: 500;
+  font-size: 46px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tix-code.none {
+  color: var(--on-dark-2);
+}
+
+/* the two bites out of the ticket where the stub tears off */
+.tix-code::before,
+.tix-code::after {
+  content: '';
+  position: absolute;
+  right: -12px;
+  width: 22px;
+  height: 22px;
+  background: var(--bg);
+  border-radius: 50%;
+}
+
+.tix-code::before {
+  top: -11px;
+}
+
+.tix-code::after {
+  bottom: -11px;
+}
+
+.tix-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 26px 30px 28px 34px;
+}
+
+.tix-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tix-event {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 300;
+  font-size: 24px;
+  line-height: 1.4;
+}
+
+.tix-sub {
+  margin: -6px 0 0;
+}
+
+.tix-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+}
+
+.tix-meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.tix-meta svg {
+  flex: none;
+  color: var(--hl);
+}
+
+.tix-meta .tix-meet {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.tix-meet a {
+  min-width: 0;
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+
+.tix-meet .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+/* the application, one part at a time */
+
+.my-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.my-tab {
+  padding: 8px 18px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  border: 1.5px solid var(--edge);
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 15px;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.my-tab:hover:not(.on) {
+  border-color: #fff;
+}
+
+.my-tab.on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--ink);
+}
+
+.my-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  margin: 0;
+}
+
+.my-grid > div {
+  padding: 12px 0 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.my-grid > .wide {
+  grid-column: 1 / -1;
+}
+
+.my-grid dt {
+  color: var(--on-dark-2);
+  font-size: 14px;
+}
+
+.my-grid dd {
+  margin: 2px 0 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.my-file {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  background: var(--field);
+  border-radius: 12px;
+}
+
+.my-file-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  background: rgba(158, 219, 139, 0.14);
+  color: var(--hl);
+  border-radius: 12px;
+}
+
+.my-file-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.my-file-name b {
+  font-weight: 500;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+/* questions and answers */
+
+.faq {
+  padding: 8px 32px 24px;
+}
+
+.faq-item {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.faq-q {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 20px 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+.faq-n {
+  flex: none;
+  color: var(--hl);
+  font-family: var(--display);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.faq-item.on .faq-n,
+.faq-q:hover .faq-n {
+  opacity: 1;
+}
+
+.faq-t {
+  flex: 1;
+  font-family: var(--display);
+  font-weight: 300;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.faq-x {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    transform 0.3s;
+}
+
+.faq-x::before,
+.faq-x::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 2px;
+  margin: -1px 0 0 -6px;
+  background: currentColor;
+  border-radius: 2px;
+  transition: transform 0.3s;
+}
+
+.faq-x::after {
+  transform: rotate(90deg);
+}
+
+.faq-item.on .faq-x {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--ink);
+  transform: rotate(180deg);
+}
+
+.faq-item.on .faq-x::after {
+  transform: rotate(0);
+}
+
+.faq-a {
+  overflow: hidden;
+}
+
+.faq-a p {
+  margin: 0;
+  padding: 0 48px 22px 38px;
+  color: var(--on-dark-2);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+@media (max-width: 900px) {
+  .mypage {
+    margin-top: 28px;
+  }
+
+  .mypage-slot {
+    margin-top: 28px;
+  }
+
+  .tix {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+
+  .tix-code b {
+    font-size: 34px;
+  }
+
+  .tix-main {
+    padding: 20px 18px 22px 22px;
+  }
+
+  .tix-event {
+    font-size: 20px;
+  }
+
+  .my-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .faq {
+    padding: 4px 18px 20px;
+  }
+
+  .faq-t {
+    font-size: 18px;
+  }
+
+  .faq-a p {
+    padding: 0 8px 20px 0;
+  }
+}
+
+@media (max-width: 520px) {
+  /* with the name chip added, the header has no room for the "Careers" tag on a phone */
+  .header:has(.user-chip) .brand-sub {
+    display: none;
+  }
+
+  .tix-top {
+    flex-direction: column;
   }
 }

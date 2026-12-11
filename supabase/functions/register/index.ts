@@ -1,6 +1,7 @@
-// Public: creates a candidate's sign-in (already confirmed, so no email is sent) and their profile row.
+// Public: checks the national ID against HR's applicant sheet, then creates a candidate's sign-in (already confirmed, so no email is sent) and their profile row.
 // Deployed with verify_jwt = false.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { digits, lookupRoster, saveRosterStatus } from '../_shared/roster.ts'
 
 const secretKeys = Deno.env.get('SUPABASE_SECRET_KEYS')
 const secret = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -32,10 +33,27 @@ Deno.serve(async (req) => {
   const phone = str(body.phone, 20)
   const university = str(body.university)
   const major = str(body.major)
-  if (!EMAIL_RE.test(email) || !name || password.length < 6 || password.length > 72) return reply({ ok: false, error: 'invalid' })
+  const nationalId = digits(str(body.nationalId, 40))
+  if (!EMAIL_RE.test(email) || !name || password.length < 6 || password.length > 72 || nationalId.length !== 13)
+    return reply({ ok: false, error: 'invalid' })
+
+  // one account per person, and only people on the sheet who did not fail the interview
+  const { data: taken } = await admin.from('candidates').select('email').eq('national_id', nationalId).neq('email', email).maybeSingle()
+  if (taken) return reply({ ok: false, error: 'id_taken' })
+  let roster
+  try {
+    roster = await lookupRoster(admin, nationalId)
+  } catch (e) {
+    console.error(e)
+    return reply({ ok: false, error: 'unavailable' })
+  }
+  if (!roster.listed) return reply({ ok: false, error: 'not_listed' })
+  if (roster.failed) return reply({ ok: false, error: 'interview_failed' })
 
   const { data: existing } = await admin.from('candidates').select('email, user_id').eq('email', email).maybeSingle()
   if (existing?.user_id) return reply({ ok: false, error: 'exists' })
+  // the form asks first (before the long application), then again for real when it is sent
+  if (body.checkOnly === true) return reply({ ok: true })
 
   const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } })
   if (error || !created.user) {
@@ -43,7 +61,7 @@ Deno.serve(async (req) => {
     return reply({ ok: false, error: exists ? 'exists' : 'failed' })
   }
 
-  const row = { email, user_id: created.user.id, name, phone, university, major }
+  const row = { email, user_id: created.user.id, name, phone, university, major, national_id: nationalId }
   const { error: rowError } = existing
     ? await admin.from('candidates').update(row).eq('email', email)
     : await admin.from('candidates').insert(row)
@@ -51,5 +69,6 @@ Deno.serve(async (req) => {
     await admin.auth.admin.deleteUser(created.user.id)
     return reply({ ok: false, error: 'failed' })
   }
+  await saveRosterStatus(admin, email, roster)
   return reply({ ok: true })
 })

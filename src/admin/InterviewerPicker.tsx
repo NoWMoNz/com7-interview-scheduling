@@ -16,7 +16,7 @@ export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; 
   const chosen = sorted.filter((s) => value.includes(s.userId))
   const needle = q.trim().toLowerCase()
   const found = sorted.filter(
-    (s) => !value.includes(s.userId) && (!needle || [s.name, s.username, s.email ?? '', s.title].some((t) => t.toLowerCase().includes(needle))),
+    (s) => !value.includes(s.userId) && (!needle || [s.name, s.username, s.email ?? '', s.title, s.region].some((t) => t.toLowerCase().includes(needle))),
   )
 
   const add = (id: string) => {
@@ -35,7 +35,10 @@ export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; 
                 {initial(s.name)}
               </span>
               <span className="adm-who-text">
-                <b>{s.name}</b>
+                <b>
+                  {s.name}
+                  {s.region && <span className="adm-dim"> · {s.region}</span>}
+                </b>
                 <small className={s.email ? '' : 'warn'}>{s.email ?? 'ยังไม่มีอีเมล จึงยังไม่ได้รับเชิญ (เพิ่มในเมนูจัดการผู้ใช้)'}</small>
               </span>
               <button type="button" className="adm-icon" onClick={() => drop(s.userId)} aria-label={`เอา ${s.name} ออก`}>
@@ -96,7 +99,10 @@ export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; 
                       {initial(s.name)}
                     </span>
                     <span className="adm-who-text">
-                      <b>{s.name}</b>
+                      <b>
+                        {s.name}
+                        {s.region && <span className="adm-dim"> · {s.region}</span>}
+                      </b>
                       <small>{s.email ?? 'ยังไม่มีอีเมล (เพิ่มในเมนูจัดการผู้ใช้)'}</small>
                     </span>
                   </button>

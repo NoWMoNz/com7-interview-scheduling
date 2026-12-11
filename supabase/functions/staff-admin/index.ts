@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
   const name = str(body.name)
   const title = str(body.title)
   const role = typeof body.role === 'string' ? body.role : ''
+  const region = str(body.region, 60)
   // where interview invitations go; empty clears it
   const email = str(body.email, 120).toLowerCase()
   if (email && !EMAIL_RE.test(email)) return reply({ ok: false, error: 'invalid' })
@@ -53,7 +54,7 @@ Deno.serve(async (req) => {
     if (taken) return reply({ ok: false, error: 'exists' })
     const { data: created, error } = await admin.auth.admin.createUser({ email: staffEmail(username), password, email_confirm: true, user_metadata: { name } })
     if (error || !created.user) return reply({ ok: false, error: /already|registered|exists/i.test(error?.message ?? '') ? 'exists' : 'failed' })
-    const { error: rowError } = await admin.from('staff').insert({ user_id: created.user.id, username, name, role, title, email: email || null })
+    const { error: rowError } = await admin.from('staff').insert({ user_id: created.user.id, username, name, role, title, region, email: email || null })
     if (rowError) {
       await admin.auth.admin.deleteUser(created.user.id)
       return reply({ ok: false, error: 'failed' })
@@ -72,7 +73,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.auth.admin.updateUserById(target.user_id, { password })
       if (error) return reply({ ok: false, error: 'failed' })
     }
-    const { error } = await admin.from('staff').update({ name, role, title, email: email || null }).eq('user_id', target.user_id)
+    const { error } = await admin.from('staff').update({ name, role, title, region, email: email || null }).eq('user_id', target.user_id)
     return reply(error ? { ok: false, error: 'failed' } : { ok: true })
   }
 

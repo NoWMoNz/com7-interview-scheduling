@@ -8,7 +8,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { addDays, dateKey, interviewDateTime, startOfDay, today, type DayStatus, type Slot } from './data'
 import type { Application } from './application'
 import { fromIso, interviewDays, slotsOfDay, type EventDef, type EventEdit, type EventInput } from './events'
-import { staffEmail, supabase } from './supabase'
+import { CANDIDATE_STORAGE_KEY, area, staffEmail, staffSideClient, supabase } from './supabase'
 
 export type Result = 'pending' | 'pass' | 'fail'
 export type InterviewStatus = 'waiting' | 'done' | 'noshow'
@@ -23,7 +23,12 @@ export type Account = {
   result?: Result
   reason?: string
   reviewedAt?: number
+  /** the shop a passed candidate goes to (set together with a pass) */
+  store?: Shop
 }
+
+/** a shop from HR's zone file: ID, full name and BU, nothing else */
+export type Shop = { id: string; name: string; bu: string }
 
 export type Booking = {
   email: string
@@ -54,12 +59,14 @@ export type Staff = {
   name: string
   role: Role
   title: string
+  /** the region (ภาค) an interviewer works in; '' for HR */
+  region: string
   /** where the interview invitations go (Google Calendar); optional */
   email?: string
   createdAt: number
 }
 
-type Review = { result: Result; reason: string; reviewedAt?: number }
+type Review = { result: Result; reason: string; reviewedAt?: number; store?: Shop }
 
 type Table = 'events' | 'slot_usage' | 'candidates' | 'reviews' | 'bookings' | 'applications' | 'staff' | 'event_interviewers'
 const PUBLIC: Table[] = ['events', 'slot_usage']
@@ -68,6 +75,8 @@ const ALL: Table[] = ['events', 'slot_usage', 'candidates', 'reviews', 'bookings
 const state = {
   ready: false,
   userId: null as string | null,
+  /** the email of the session found when the page opened (a reload keeps the session) */
+  bootEmail: null as string | null,
   events: [] as EventDef[],
   candidates: [] as Account[],
   reviews: new Map<string, Review>(),
@@ -260,8 +269,17 @@ async function load(t: Table) {
       break
     }
     case 'reviews': {
-      const { data, error } = await supabase.from('reviews').select('email, result, reason, reviewed_at')
-      if (!error) state.reviews = new Map(data.map((r) => [r.email, { result: r.result as Result, reason: r.reason, reviewedAt: ms(r.reviewed_at) }]))
+      // stores(...) is the shop of a pass; only staff can read the shop list, so a candidate gets null there
+      const { data, error } = await supabase.from('reviews').select('email, result, reason, reviewed_at, store_id, stores(name, bu)')
+      if (!error) {
+        state.reviews = new Map(
+          data.map((r) => {
+            const s = (Array.isArray(r.stores) ? r.stores[0] : r.stores) as { name: string; bu: string } | null
+            const store = r.store_id && s ? { id: r.store_id as string, name: s.name, bu: s.bu } : undefined
+            return [r.email, { result: r.result as Result, reason: r.reason, reviewedAt: ms(r.reviewed_at), store }]
+          }),
+        )
+      }
       break
     }
     case 'bookings': {
@@ -275,7 +293,7 @@ async function load(t: Table) {
       break
     }
     case 'staff': {
-      const { data, error } = await supabase.from('staff').select('user_id, username, name, role, title, email, created_at')
+      const { data, error } = await supabase.from('staff').select('user_id, username, name, role, title, region, email, created_at')
       if (!error) {
         state.staff = data.map((r) => ({
           userId: r.user_id,
@@ -283,6 +301,7 @@ async function load(t: Table) {
           name: r.name,
           role: r.role as Role,
           title: r.title,
+          region: r.region,
           email: r.email ?? undefined,
           createdAt: ms(r.created_at) ?? Date.now(),
         }))
@@ -349,6 +368,7 @@ async function setUser(id: string | null) {
 export async function initStore() {
   const { data } = await supabase.auth.getSession()
   state.userId = data.session?.user.id ?? null
+  state.bootEmail = data.session?.user.email ?? null
   supabase.auth.onAuthStateChange((_event, session) => {
     const id = session?.user.id ?? null
     // never call Supabase inside this callback: defer it
@@ -372,6 +392,7 @@ const authFailure = (error: { status?: number; code?: string }): AuthError =>
   error.code === 'invalid_credentials' || error.status === 400 ? 'invalid' : 'network'
 
 export async function signInCandidate(email: string, password: string): Promise<{ name: string } | { error: AuthError }> {
+  state.bootEmail = null // a fresh sign-in replaces whatever session the page opened with
   const { data, error } = await supabase.auth.signInWithPassword({ email: lower(email), password })
   if (error || !data.user) return { error: error ? authFailure(error) : 'network' }
   await setUser(data.user.id)
@@ -383,13 +404,40 @@ export async function signInCandidate(email: string, password: string): Promise<
   return { name: firstName(acc.name) }
 }
 
-export type Registration = { name: string; phone: string; email: string; password: string; university: string; major: string }
+export type Registration = {
+  name: string
+  phone: string
+  email: string
+  password: string
+  university: string
+  major: string
+  nationalId: string
+}
 
-/** creates the account (no confirmation email) and signs straight in */
-export async function registerCandidate(r: Registration): Promise<AuthError | null> {
-  const { data, error } = await supabase.functions.invoke('register', { body: { ...r, email: lower(r.email) } })
-  if (error) return 'network'
-  if (!data?.ok) return data?.error === 'exists' ? 'exists' : 'network'
+/** what HR's applicant sheet says about a national ID (see supabase/functions/_shared/roster.ts) */
+export type RosterProblem = 'not_listed' | 'interview_failed' | 'id_taken' | 'unavailable'
+export type RegisterError = AuthError | RosterProblem
+const ROSTER_PROBLEMS: string[] = ['not_listed', 'interview_failed', 'id_taken', 'unavailable']
+
+async function callRegister(r: Registration, checkOnly: boolean): Promise<RegisterError | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke('register', { body: { ...r, email: lower(r.email), checkOnly } })
+    if (error) return 'network'
+    if (data?.ok) return null
+    if (data?.error === 'exists') return 'exists'
+    return ROSTER_PROBLEMS.includes(data?.error) ? (data.error as RosterProblem) : 'network'
+  } catch {
+    return 'network'
+  }
+}
+
+/** asks before the long application: is the email free, and may this national ID apply (applicant sheet)? */
+export const precheckRegistration = (r: Registration) => callRegister(r, true)
+
+/** checks the national ID against the applicant sheet, creates the account (no confirmation email) and signs straight in */
+export async function registerCandidate(r: Registration): Promise<RegisterError | null> {
+  const problem = await callRegister(r, false)
+  if (problem) return problem
   const signedIn = await signInCandidate(r.email, r.password)
   return 'error' in signedIn ? signedIn.error : null
 }
@@ -406,8 +454,34 @@ export async function signInStaff(username: string, password: string): Promise<S
   return me
 }
 
+/**
+ * A staff member (HR or interviewer) typed their username on the candidate sign-in. Checks the password and that the
+ * account is staff, and saves the session where the HR side reads it; the caller then opens the HR page.
+ */
+export async function signInStaffFromCandidatePage(username: string, password: string): Promise<null | AuthError> {
+  const side = staffSideClient()
+  const { data, error } = await side.auth.signInWithPassword({ email: staffEmail(username), password })
+  if (error || !data.user) return error ? authFailure(error) : 'network'
+  const { data: row, error: rowError } = await side.from('staff').select('user_id').eq('user_id', data.user.id).maybeSingle()
+  if (rowError) return 'network'
+  if (!row) {
+    await side.auth.signOut()
+    return 'invalid'
+  }
+  return null
+}
+
+/** a candidate who was already signed in when the page opened: the session survives a reload, so the page picks up where they were. Only meant for the first paint. */
+export function restoredCandidate(): { name: string; email: string } | null {
+  const acc = state.bootEmail ? findAccount(state.bootEmail) : undefined
+  return acc ? { name: firstName(acc.name), email: acc.email } : null
+}
+
 export async function signOut() {
-  await supabase.auth.signOut()
+  state.bootEmail = null
+  const { error } = await supabase.auth.signOut()
+  // offline, Supabase keeps the saved session when it cannot reach the server: drop it here, or a reload would sign the candidate back in
+  if (error && area === 'candidate') localStorage.removeItem(CANDIDATE_STORAGE_KEY)
   await setUser(null)
 }
 
@@ -415,7 +489,24 @@ export async function signOut() {
 
 const withReview = (a: Account): Account => {
   const r = state.reviews.get(lower(a.email))
-  return r ? { ...a, result: r.result, reason: r.reason, reviewedAt: r.reviewedAt } : a
+  return r ? { ...a, result: r.result, reason: r.reason, reviewedAt: r.reviewedAt, store: r.store } : a
+}
+
+const shopCache = new Map<string, Shop | null>()
+
+/** looks a shop up by its ID (staff only); null when there is no such shop, undefined when it could not be asked */
+export async function findShop(id: string): Promise<Shop | null | undefined> {
+  const key = id.trim()
+  if (!/^\d{1,10}$/.test(key)) return null
+  if (shopCache.has(key)) return shopCache.get(key)
+  try {
+    const { data, error } = await supabase.from('stores').select('id, name, bu').eq('id', key).maybeSingle()
+    if (error) return undefined
+    shopCache.set(key, data)
+    return data
+  } catch {
+    return undefined
+  }
 }
 
 export const findAccount = (email: string) => {
@@ -423,13 +514,17 @@ export const findAccount = (email: string) => {
   return a && withReview(a)
 }
 
-/** HR's decision on a candidate, stamped with when it was made */
-export function reviewAccount(email: string, result: Result, reason: string) {
+/** HR's decision on a candidate, stamped with when it was made. A pass names the shop; any other result clears it. */
+export function reviewAccount(email: string, result: Result, reason: string, shop?: Shop) {
   const reviewedAt = Date.now()
-  state.reviews.set(lower(email), { result, reason, reviewedAt })
+  const store = result === 'pass' ? shop : undefined
+  state.reviews.set(lower(email), { result, reason, reviewedAt, store })
   emit()
   void remote(
-    () => supabase.from('reviews').upsert({ email: lower(email), result, reason, reviewed_at: new Date(reviewedAt).toISOString() }),
+    () =>
+      supabase
+        .from('reviews')
+        .upsert({ email: lower(email), result, reason, reviewed_at: new Date(reviewedAt).toISOString(), store_id: store?.id ?? null }),
     ['reviews'],
   )
 }
@@ -539,10 +634,37 @@ export const findBooking = (email: string) => state.bookings.find((b) => same(b.
 /** a candidate cannot cancel or move a booking once the interview is this close */
 export const CANCEL_LOCK_MS = 24 * 3600e3
 
-export type BookError = 'full' | 'closed' | 'locked' | 'failed'
+/**
+ * What the applicant sheet allows the signed-in candidate: `region` is the only region they may book ('' = any, HR
+ * has not placed them yet). The sheet is read live; the answer is also what book_slot checks on the server.
+ */
+export type RosterCheck =
+  | { status: 'ok'; region: string }
+  | { status: 'not_listed' | 'failed' | 'no_id' | 'unavailable' }
 
-/** a candidate books (or moves) their own queue. The server checks the seat is still free. */
+export async function checkRoster(): Promise<RosterCheck> {
+  try {
+    const { data, error } = await supabase.functions.invoke('roster-check', { body: {} })
+    if (error || !data?.status) return { status: 'unavailable' }
+    if (data.status === 'ok') return { status: 'ok', region: typeof data.region === 'string' ? data.region : '' }
+    return ['not_listed', 'failed', 'no_id'].includes(data.status) ? { status: data.status } : { status: 'unavailable' }
+  } catch {
+    return { status: 'unavailable' }
+  }
+}
+
+/** region names compare without spaces or zero-width characters (same rule as region_key() in the database) */
+export const sameRegion = (a: string, b: string) => {
+  const k = (s: string) => s.replace(/[\s\u200b-\u200d\ufeff]/g, '')
+  return k(a) === k(b)
+}
+
+export type BookError = 'full' | 'closed' | 'locked' | 'failed' | 'region' | 'rejected' | 'unchecked'
+
+/** a candidate books (or moves) their own queue. The server checks the seat is still free and the applicant sheet. */
 export async function saveBooking(b: Booking): Promise<BookError | null> {
+  // read the sheet again right before booking: book_slot only trusts a fresh check
+  await checkRoster()
   try {
     const { error } = await supabase.rpc('book_slot', {
       p_event_id: b.eventId,
@@ -560,7 +682,13 @@ export async function saveBooking(b: Booking): Promise<BookError | null> {
           ? 'closed'
           : error.message.includes('too_late')
             ? 'locked'
-            : 'failed'
+            : error.message.includes('roster_region')
+              ? 'region'
+              : /roster_(failed|not_listed)/.test(error.message)
+                ? 'rejected'
+                : error.message.includes('roster_unchecked')
+                  ? 'unchecked'
+                  : 'failed'
     }
   } catch {
     return 'failed'
@@ -689,10 +817,42 @@ async function staffAdmin(body: Record<string, unknown>): Promise<StaffError | n
   return null
 }
 
-export const saveStaff = (s: Omit<Staff, 'userId' | 'createdAt'> & { password: string }) => staffAdmin({ action: 'create', ...s })
+/** the signed-in staff member sets the email their own interview invitations go to */
+export async function setMyEmail(email: string): Promise<'invalid' | 'network' | null> {
+  try {
+    const { data, error } = await supabase.rpc('set_my_email', { p_email: email })
+    if (error) return 'network'
+    if (!data) return 'invalid'
+  } catch {
+    return 'network'
+  }
+  await reload(['staff'])
+  return null
+}
 
-export const updateStaff = (username: string, patch: Pick<Staff, 'name' | 'role' | 'title' | 'email'> & { password?: string }) =>
-  staffAdmin({ action: 'update', username, ...patch })
+/** an interviewer joins the interviews of the events named after their region (HR can still take them off an event) */
+async function joinRegionEvents(username: string) {
+  const s = findStaff(username)
+  if (!s || s.role !== 'manager' || !s.region.trim()) return
+  for (const ev of state.events) {
+    const now = state.interviewers.get(ev.id) ?? []
+    if (same(ev.name, s.region) && !now.includes(s.userId)) await setInterviewers(ev.id, [...now, s.userId])
+  }
+}
+
+export async function saveStaff(s: Omit<Staff, 'userId' | 'createdAt'> & { password: string }) {
+  const problem = await staffAdmin({ action: 'create', ...s })
+  if (!problem) await joinRegionEvents(s.username)
+  return problem
+}
+
+export async function updateStaff(username: string, patch: Pick<Staff, 'name' | 'role' | 'title' | 'region' | 'email'> & { password?: string }) {
+  const before = findStaff(username)
+  const problem = await staffAdmin({ action: 'update', username, ...patch })
+  // only when the region (or the role) was changed here: someone HR took off an event stays off
+  if (!problem && (!same(before?.region ?? '', patch.region) || before?.role !== patch.role)) await joinRegionEvents(username)
+  return problem
+}
 
 export const removeStaff = (username: string) => staffAdmin({ action: 'delete', username })
 

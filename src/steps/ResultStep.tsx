@@ -39,7 +39,6 @@ export function ResultStep({ email, event, result, hasOthers, onOther, preview }
   const next = [
     `ทีม HR จะส่งรายละเอียดขั้นตอนต่อไปไปที่อีเมล ${email}`,
     'ตรวจกล่องอีเมลและโฟลเดอร์สแปมเป็นระยะ',
-    'มีคำถามหรืออยากแก้ไขข้อมูล ติดต่อ hr@comm7.co',
   ]
 
   return (

@@ -1,6 +1,9 @@
 import { today } from '../data'
 import { parseKey, type InterviewStatus, type Result, type Role } from '../store'
 
+/** the regions an interviewer or an event can belong to (a free-text label, so others can still be typed) */
+export const REGIONS = ['กรุงเทพมหานคร', 'ปริมณฑล', 'ภาคกลาง', 'ภาคเหนือ', 'ภาคตะวันออกเฉียงเหนือ', 'ภาคตะวันออก', 'ภาคตะวันตก', 'ภาคใต้']
+
 export const ROLE_LABEL: Record<Role, string> = {
   admin: 'แอดมิน HR',
   manager: 'ผู้สัมภาษณ์',

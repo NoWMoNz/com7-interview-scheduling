@@ -6,8 +6,10 @@ import { Illustration, type Mood, type Stage } from './components/Illustration'
 import { Timeline, type StepDef } from './components/Timeline'
 import { PhaseBar } from './components/PhaseBar'
 import { Toasts, type ToastItem } from './components/Toast'
+import { MyApplication } from './components/MyApplication'
+import { Faq } from './components/Faq'
 import { LoginStep } from './steps/LoginStep'
-import { EventStep } from './steps/EventStep'
+import { EventStep, type RosterView } from './steps/EventStep'
 import { DateStep } from './steps/DateStep'
 import { TimeStep } from './steps/TimeStep'
 import { ConfirmStep } from './steps/ConfirmStep'
@@ -15,6 +17,7 @@ import { WaitingStep } from './steps/WaitingStep'
 import { ResultStep } from './steps/ResultStep'
 import { MONTHS_SHORT_TH, WEEKDAYS_TH, dateKey, formatShort, type Slot } from './data'
 import {
+  checkRoster,
   eventAvailability,
   findAccount,
   findApplication,
@@ -28,9 +31,11 @@ import {
   parseKey,
   refresh,
   removeBooking,
+  restoredCandidate,
   resultVisibleTo,
   saveApplication,
   saveBooking,
+  signOut,
   useStore,
   type Result,
 } from './store'
@@ -51,18 +56,46 @@ const SECTIONS: [number, number][] = [
 ]
 const sectionOf = (step: number) => SECTIONS.findIndex(([a, b]) => step >= a && step <= b)
 
+/** where someone who already has a booking lands: the booking's own event, day and slot, and the waiting room or the result */
+function landingFor(email: string) {
+  const booked = findBooking(email)
+  const ev = booked && findEvent(booked.eventId)
+  if (!booked || !ev) return null
+  const slot: Slot = {
+    time: booked.time,
+    end: booked.end,
+    queue: booked.queue,
+    taken: false,
+    left: 0,
+    period: booked.time < '12:00' ? 'morning' : 'afternoon',
+  }
+  const resultOpen = resultVisibleTo(ev, booked, findAccount(email)?.result ?? 'pending')
+  return { booked, eventId: ev.id, date: parseKey(booked.date), slot, note: booked.note, resultOpen, step: resultOpen ? RESULT : WAIT }
+}
+
+/** a reload keeps the session: if someone was signed in, start from where they would be after signing in */
+function restore() {
+  const user = restoredCandidate()
+  return user ? { user, land: landingFor(user.email) } : null
+}
+
 export default function App() {
-  const [pickedStep, setStep] = useState(0)
-  const [user, setUser] = useState<User | null>(null)
-  const [eventId, setEventId] = useState<string | null>(null)
-  const [date, setDate] = useState<Date | null>(null)
-  const [slot, setSlot] = useState<Slot | null>(null)
-  const [note, setNote] = useState('')
+  const [boot] = useState(restore)
+  const [pickedStep, setStep] = useState(boot ? (boot.land?.step ?? 1) : 0)
+  const [user, setUser] = useState<User | null>(boot?.user ?? null)
+  const [eventId, setEventId] = useState<string | null>(boot?.land?.eventId ?? null)
+  const [date, setDate] = useState<Date | null>(boot?.land?.date ?? null)
+  const [slot, setSlot] = useState<Slot | null>(boot?.land?.slot ?? null)
+  const [note, setNote] = useState(boot?.land?.note ?? '')
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [oops, setOops] = useState(false)
   const [stage, setStage] = useState<Stage | null>(null) // the face for the part of the registration form being filled
   const [registering, setRegistering] = useState(false)
+  // a page opened from the header, shown in place of the booking steps ('regions' is the list a visitor browses before signing in)
+  const [panel, setPanel] = useState<'mine' | 'faq' | 'regions' | null>(null)
   const { bookings, events, accounts } = useStore()
+  // what HR's applicant sheet allows this candidate (read again each time they come to pick a region)
+  const [roster, setRoster] = useState<RosterView>({ status: 'checking' })
   const [, setTick] = useState(0) // forces a re-render as the clock moves (announcements, interview times)
   const event = events.find((e) => e.id === eventId) ?? null
   // HR may attach a different link at any time; this follows it live
@@ -95,6 +128,75 @@ export default function App() {
     setToasts((t) => [...t.slice(-2), { id, text }])
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
   }, [])
+
+  const closePanel = useCallback(() => setPanel(null), [])
+
+  // header: the candidate's own page, the way back to the region list, sign out
+  const openPanel = (p: 'mine' | 'faq' | 'regions' | null) => {
+    setPanel(p)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const openMine = () => {
+    if (user) return openPanel('mine')
+    // a visitor is sent to the sign-in form, wherever they were browsing
+    openPanel(null)
+    toast('เข้าสู่ระบบก่อน แล้วดูใบสมัครของคุณได้ที่นี่')
+  }
+  const pickRegion = () => {
+    if (!user) return openPanel('regions') // anyone can look at the regions; choosing one asks them to sign in
+    // a live booking is changed from the waiting room; picking again is for someone with no queue, a missed one, or a "not this time"
+    if (booking && booking.status !== 'noshow' && !(resultOpen && result === 'fail')) {
+      return toast('คุณมีคิวสัมภาษณ์อยู่แล้ว ดูรายละเอียดได้ที่ "การสมัครของฉัน"')
+    }
+    setPanel(null)
+    setStep(1)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const logout = async () => {
+    await signOut()
+    setUser(null)
+    setEventId(null)
+    setDate(null)
+    setSlot(null)
+    setNote('')
+    setRegistering(false)
+    setStage(null)
+    setPanel(null)
+    setStep(0)
+    toast('ออกจากระบบแล้ว')
+  }
+
+  // on a slow network the page paints before the first load is in (main.tsx waits 2.5s at most), so the kept session
+  // could not be picked up at the first paint: pick it up once the data arrives
+  useEffect(() => {
+    if (user) return
+    const late = restore()
+    if (!late) return
+    setUser(late.user)
+    setRegistering(false)
+    if (late.land) {
+      setEventId(late.land.eventId)
+      setDate(late.land.date)
+      setSlot(late.land.slot)
+      setNote(late.land.note)
+    }
+    setStep(late.land?.step ?? 1)
+  }, [user, accounts, bookings])
+
+  // the applicant sheet changes all the time: read it whenever the candidate comes to pick a region
+  const rosterFor = useRef<string | null>(null)
+  const loadRoster = useCallback((email: string) => {
+    // the same person keeps what they were shown while it is read again; someone else starts from "checking"
+    const same = rosterFor.current === email
+    rosterFor.current = email
+    setRoster((r) => (same && r.status === 'ok' ? r : { status: 'checking' }))
+    void checkRoster().then((r) => {
+      if (rosterFor.current === email) setRoster(r)
+    })
+  }, [])
+  useEffect(() => {
+    if (user && step === 1) loadRoster(user.email)
+  }, [user, step, loadRoster])
 
   // a save that failed on the server shows up here
   useEffect(() => onStoreError(toast), [toast])
@@ -151,28 +253,16 @@ export default function App() {
               setUser(u)
               setRegistering(false)
               // already booked? go straight back to the waiting room
-              const booked = kind === 'login' ? findBooking(u.email) : undefined
-              const bookedEvent = booked && findEvent(booked.eventId)
-              if (booked && bookedEvent) {
-                setEventId(bookedEvent.id)
-                setDate(parseKey(booked.date))
-                setSlot({
-                  time: booked.time,
-                  end: booked.end,
-                  queue: booked.queue,
-                  taken: false,
-                  left: 0,
-                  period: booked.time < '12:00' ? 'morning' : 'afternoon',
-                })
-                setNote(booked.note)
-                if (resultVisibleTo(bookedEvent, booked, findAccount(u.email)?.result ?? 'pending')) {
-                  setStep(RESULT)
-                  toast('ยินดีต้อนรับกลับ ผลสัมภาษณ์ของคุณประกาศแล้ว')
-                } else {
-                  setStep(WAIT)
-                  // only an interview still ahead is "a queue you already have"
-                  toast(booked.status === 'noshow' || interviewHeld(booked) ? 'ยินดีต้อนรับกลับ' : 'ยินดีต้อนรับกลับ คุณมีคิวสัมภาษณ์อยู่แล้ว')
-                }
+              const land = kind === 'login' ? landingFor(u.email) : null
+              if (land) {
+                setEventId(land.eventId)
+                setDate(land.date)
+                setSlot(land.slot)
+                setNote(land.note)
+                setStep(land.step)
+                if (land.resultOpen) toast('ยินดีต้อนรับกลับ ผลสัมภาษณ์ของคุณประกาศแล้ว')
+                // only an interview still ahead is "a queue you already have"
+                else toast(land.booked.status === 'noshow' || interviewHeld(land.booked) ? 'ยินดีต้อนรับกลับ' : 'ยินดีต้อนรับกลับ คุณมีคิวสัมภาษณ์อยู่แล้ว')
                 return
               }
               setStep(1)
@@ -190,6 +280,8 @@ export default function App() {
             events={events.filter((e) => e.active)}
             email={user?.email}
             value={eventId}
+            roster={roster}
+            onRetryRoster={() => user && loadRoster(user.email)}
             onPick={(ev) => {
               if (ev.id !== eventId) {
                 setDate(null)
@@ -269,12 +361,30 @@ export default function App() {
                 return false
               }
               if (problem === 'locked') {
-                toast('เลื่อนนัดไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป ติดต่อ hr@comm7.co')
+                toast('เลื่อนนัดไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป')
                 setStep(WAIT)
                 return false
               }
+              if (problem === 'region' || problem === 'rejected') {
+                // the applicant sheet changed since the region was picked: back to the regions, which say why
+                toast(
+                  problem === 'region'
+                    ? 'เลือกได้เฉพาะภาคที่ระบุในรายชื่อผู้สมัคร เลือกภาคใหม่อีกครั้ง'
+                    : 'จองคิวไม่ได้ ตามรายชื่อผู้สมัครของ HR',
+                )
+                setDate(null)
+                setSlot(null)
+                setStep(1)
+                return false
+              }
               if (problem) {
-                toast(problem === 'closed' ? 'ภาคนี้ปิดรับจองแล้ว' : 'จองไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง')
+                toast(
+                  problem === 'closed'
+                    ? 'ภาคนี้ปิดรับจองแล้ว'
+                    : problem === 'unchecked'
+                      ? 'ตรวจสอบรายชื่อผู้สมัครไม่ได้ชั่วคราว ลองอีกครั้งในอีกสักครู่'
+                      : 'จองไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง',
+                )
                 return false
               }
               // the application was filled at registration; the booking adds which position it is for
@@ -317,7 +427,7 @@ export default function App() {
             onCancel={async () => {
               if (!user) return
               if (!(await removeBooking(user.email))) {
-                toast('ยกเลิกไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป ติดต่อ hr@comm7.co')
+                toast('ยกเลิกไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป')
                 return
               }
               setEventId(null)
@@ -338,7 +448,7 @@ export default function App() {
         ),
       },
     ],
-    [user, event, eventId, events, date, slot, note, applicationNote, toast, meet, meetWaiting, bookedEvent, resultOpen, result, othersOpen, scheduledAt, booking?.status],
+    [user, event, eventId, events, date, slot, note, applicationNote, toast, meet, meetWaiting, bookedEvent, resultOpen, result, othersOpen, scheduledAt, booking?.status, roster, loadRoster],
   )
 
   const section = sectionOf(step)
@@ -366,8 +476,11 @@ export default function App() {
       ? { key: 'wait-done', lines: ['สัมภาษณ์เสร็จแล้ว ขอบคุณคุณ' + who], tail: 'ตอนนี้ ', hl: 'รอประกาศผล' }
       : null
 
+  // a page opened from the header takes the place of the booking steps
+  const view = (panel === 'mine' && !user) || (panel === 'regions' && user) ? null : panel
+
   // headline copy follows the candidate's progress
-  const headline =
+  const stepHeadline =
     step === RESULT
       ? resultHeadline
       : step === WAIT && waitHeadline
@@ -389,9 +502,18 @@ export default function App() {
               hl: `วัน${WEEKDAYS_TH[date.getDay()]}ที่ ${date.getDate()} ${MONTHS_SHORT_TH[date.getMonth()]}`,
             }
 
+  const headline =
+    view === 'mine'
+      ? { key: 'view-mine', lines: ['ใบสมัครและคิวสัมภาษณ์ของ'], tail: '', hl: `คุณ${who}` }
+      : view === 'faq'
+        ? { key: 'view-faq', lines: ['ข้อสงสัยก่อนวันสัมภาษณ์'], tail: '', hl: 'ตอบไว้ให้แล้ว' }
+        : view === 'regions'
+          ? { key: 'view-regions', lines: ['สนใจฝึกงานกับเรา'], tail: 'ใน', hl: 'ภาคไหนดี' }
+          : stepHeadline
+
   // the character's mood follows the step (and flinches when login fails)
   const resultMood: Mood = result === 'pass' ? 'cheer' : result === 'fail' ? 'comfort' : 'hope'
-  const mood: Mood =
+  const stepMood: Mood =
     step === RESULT
       ? resultMood
       : step === WAIT && noShow
@@ -406,31 +528,103 @@ export default function App() {
           : 'wave'
       : (['wave', 'browse', 'think', 'focus', 'excited', 'happy'] as const)[step]
 
+  // each header page has its own reaction. "My application" follows where the candidate stands (the same faces as the waiting room
+  // and the result), and while the form is open each part of it has its own face
+  const mineMood: Mood = stage?.mood ?? 'present'
+  const mineSay = resultOpen
+    ? result === 'pass'
+      ? 'ผ่านแล้ว ยินดีด้วย!'
+      : result === 'fail'
+        ? 'ขอบคุณที่มานะ'
+        : 'กำลังพิจารณาอยู่'
+    : noShow
+      ? 'จองคิวใหม่ได้นะ'
+      : interviewDone
+        ? 'รอประกาศผลนะ'
+        : booking
+          ? 'คิวของคุณ'
+          : 'ใบสมัครพร้อมแล้ว!'
+  const viewMood: Mood | null = view === 'mine' ? mineMood : view === 'regions' ? 'welcome' : view === 'faq' ? 'curious' : null
+  const mood: Mood = viewMood ?? stepMood
+  const say = view
+    ? view === 'mine'
+      ? stage
+        ? 'แก้ได้เลยนะ' // the form's own lines are about signing up; here she just cheers the edit on
+        : mineSay
+      : view === 'regions'
+        ? 'ดูได้เลยนะ!'
+        : undefined
+    : step === 0 && registering
+      ? stage?.say
+      : undefined
+
   return (
     <div className="app">
-      <Header onContact={() => toast('ส่งข้อความถึงทีม HR ได้ที่ hr@comm7.co')} />
+      <Header user={user} active={view ?? (user && step === 1 ? 'regions' : null)}onMyApplication={openMine} onPickRegion={pickRegion} onFaq={() => openPanel('faq')} onLogout={() => void logout()} />
 
-      <main className={`hero ${step === 0 && registering && stage ? 'filling' : ''}`}>
+      <main className={`hero ${!view && step === 0 && registering && stage ? 'filling' : ''}`}>
         <section className="hero-main">
           <Headline phaseKey={headline.key} lines={headline.lines} tail={headline.tail} highlight={headline.hl} />
 
-          {section > 0 && <PhaseBar current={section - 1} />}
+          {section > 0 && !view && <PhaseBar current={section - 1} />}
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={section}
+              key={view ?? section}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8, transition: { duration: 0.18 } }}
               transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             >
-              <Timeline
-                steps={steps.slice(from, to + 1)}
-                current={step - from}
-                delay={moved ? 0.05 : 0.85}
-                onJump={(i) => setStep(from + i)}
-                onLockedClick={() => toast('ทำขั้นตอนก่อนหน้าให้เสร็จก่อน แล้วขั้นตอนนี้จะเปิดให้')}
-              />
+              {view === 'mine' && user ? (
+                <MyApplication
+                  email={user.email}
+                  booking={booking}
+                  event={bookedEvent}
+                  result={resultOpen ? result : undefined}
+                  application={filed}
+                  meet={meet}
+                  meetWaiting={meetWaiting}
+                  toast={toast}
+                  onChoose={pickRegion}
+                  onBack={closePanel}
+                  onMood={setStage}
+                />
+              ) : view === 'faq' ? (
+                <Faq onBack={closePanel} />
+              ) : view === 'regions' ? (
+                <div className="mypage">
+                  <button type="button" className="back-link" onClick={closePanel}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m15 5-7 7 7 7" />
+                    </svg>
+                    กลับไปหน้าเข้าสู่ระบบ
+                  </button>
+                  <div className="card-wrap">
+                    <span className="card-frame" aria-hidden />
+                    <div className="card">
+                      <EventStep
+                        events={events.filter((e) => e.active)}
+                        value={null}
+                        onPick={(ev) => {
+                          setPanel(null)
+                          setStep(0)
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                          toast(`เข้าสู่ระบบก่อน แล้วจองคิว${ev.name}ได้เลย`)
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <Timeline
+                  steps={steps.slice(from, to + 1)}
+                  current={step - from}
+                  delay={moved ? 0.05 : 0.85}
+                  onJump={(i) => setStep(from + i)}
+                  onLockedClick={() => toast('ทำขั้นตอนก่อนหน้าให้เสร็จก่อน แล้วขั้นตอนนี้จะเปิดให้')}
+                />
+              )}
             </motion.div>
           </AnimatePresence>
         </section>
@@ -438,9 +632,9 @@ export default function App() {
         <aside className="hero-side">
           <Illustration
             mood={mood}
-            say={step === 0 && registering ? stage?.say : undefined}
-            pickLabel={step >= 2 && date ? formatShort(date) : undefined}
-            pickSub={step >= 2 && slot ? `${slot.time}–${slot.end} น.` : undefined}
+            say={say}
+            pickLabel={!view && step >= 2 && date ? formatShort(date) : undefined}
+            pickSub={!view && step >= 2 && slot ? `${slot.time}–${slot.end} น.` : undefined}
           />
         </aside>
       </main>

@@ -1,10 +1,66 @@
-import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { useEffect, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 
-const LINKS = ['การสมัครของฉัน', 'ค้นหางาน', 'เรียนรู้เพิ่มเติม']
+type Props = {
+  /** who is signed in, if anyone */
+  user: { name: string; email: string } | null
+  /** the header link for what is on screen now, if any */
+  active: 'mine' | 'faq' | 'regions' | null
+  onMyApplication: () => void
+  onPickRegion: () => void
+  onFaq: () => void
+  onLogout: () => void
+}
 
-export function Header({ onContact }: { onContact: () => void }) {
+/** the letter on the name chip; a Thai leading vowel (เ แ โ ใ ไ) keeps the consonant after it */
+const initial = (name: string) => {
+  const n = name.trim()
+  return /^[เแโใไ]/.test(n) ? n.slice(0, 2) : n.charAt(0)
+}
+
+const svg = (d: string) => (
+  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+)
+
+/** one small line icon per menu row */
+const ICON: Record<string, ReactNode> = {
+  การสมัครของฉัน: svg('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4'),
+  เลือกภาค: svg('M12 21s-6.500-5.600-6.500-11a6.500 6.500 0 0 1 13 0C18.500 15.400 12 21 12 21ZM12 12.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400Z'),
+  เรียนรู้เพิ่มเติม: svg('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.600 9.400a2.500 2.500 0 1 1 3.600 2.200c-.7.400-1.200.9-1.200 1.700M12 16.800v.1'),
+  logout: svg('M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9'),
+}
+
+export function Header({ user, active, onMyApplication, onPickRegion, onFaq, onLogout }: Props) {
   const [hover, setHover] = useState<string | null>(null)
+  const [menu, setMenu] = useState(false)
+
+  // the menu closes on a click elsewhere or Esc
+  useEffect(() => {
+    if (!menu) return
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element).closest('.pop-wrap')) setMenu(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false)
+    document.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
+
+  const links: [string, () => void, boolean][] = [
+    ['การสมัครของฉัน', onMyApplication, active === 'mine'],
+    ['เลือกภาค', onPickRegion, active === 'regions'],
+    ['เรียนรู้เพิ่มเติม', onFaq, active === 'faq'],
+  ]
+
+  const pick = (go: () => void) => {
+    setMenu(false)
+    go()
+  }
 
   return (
     <motion.header
@@ -27,29 +83,84 @@ export function Header({ onContact }: { onContact: () => void }) {
       </a>
 
       <nav className="nav" onMouseLeave={() => setHover(null)}>
-        {LINKS.map((l) => (
+        {links.map(([label, go, on]) => (
           <a
-            key={l}
+            key={label}
             href="#"
-            className="nav-link"
-            onClick={(e) => e.preventDefault()}
-            onMouseEnter={() => setHover(l)}
-            onFocus={() => setHover(l)}
+            className={`nav-link ${on ? 'on' : ''}`}
+            aria-current={on ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault()
+              pick(go)
+            }}
+            onMouseEnter={() => setHover(label)}
+            onFocus={() => setHover(label)}
             onBlur={() => setHover(null)}
           >
-            {hover === l && (
+            {hover === label && (
               <motion.span
                 layoutId="nav-hover"
                 className="nav-hover"
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               />
             )}
-            <span className="nav-text">{l}</span>
+            <span className="nav-text">{label}</span>
           </a>
         ))}
-        <motion.button className="btn-dark" whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={onContact}>
-          ติดต่อเรา
-        </motion.button>
+
+        {/* signed in: the name chip; a visitor on a phone (where the links are hidden): a menu button */}
+        <div className="pop-wrap">
+          {user ? (
+            <button className="user-chip" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+              <span className="user-dot" aria-hidden>
+                {initial(user.name)}
+              </span>
+              <span className="user-name">คุณ{user.name}</span>
+            </button>
+          ) : (
+            <button className="menu-btn" aria-expanded={menu} aria-label="เมนู" onClick={() => setMenu((m) => !m)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+          )}
+          <AnimatePresence>
+            {menu && (
+              <motion.div
+                className="pop"
+                initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.14 } }}
+                transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+              >
+                {user && (
+                  <div className="pop-user">
+                    <span className="user-dot" aria-hidden>
+                      {initial(user.name)}
+                    </span>
+                    <div>
+                      <p className="pop-title">คุณ{user.name}</p>
+                      <p className="pop-note">{user.email}</p>
+                    </div>
+                  </div>
+                )}
+                {links.map(([label, go], i) => (
+                  // the header links are already on screen on a wide window; the name menu repeats only "my application" there
+                  <button key={label} type="button" className={`pop-item ${user && i === 0 ? '' : 'm-only'}`} onClick={() => pick(go)}>
+                    {ICON[label]}
+                    {label}
+                  </button>
+                ))}
+                {user && (
+                  <button type="button" className="pop-item danger" onClick={() => pick(onLogout)}>
+                    {ICON.logout}
+                    ออกจากระบบ
+                  </button>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </nav>
     </motion.header>
   )

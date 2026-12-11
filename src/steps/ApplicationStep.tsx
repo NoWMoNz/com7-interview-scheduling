@@ -376,7 +376,12 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
                 <span className="field-label">อายุ (ปี)</span>
                 <span className="field-line" />
               </div>
-              {field('nationalId', 'เลขบัตรประชาชน 13 หลัก', { wide: true })}
+              {/* typed on the account page and checked against HR's applicant sheet there, so it cannot change here */}
+              <div className="field filled float wide">
+                <input value={v.nationalId} readOnly placeholder=" " aria-label="เลขบัตรประชาชน 13 หลัก" />
+                <span className="field-label">เลขบัตรประชาชน 13 หลัก (ใช้ตรวจสอบรายชื่อ แก้ไขไม่ได้)</span>
+                <span className="field-line" />
+              </div>
 
               {section('รูปร่างและไซส์เสื้อ')}
               {field('weight', 'น้ำหนัก (กก.)', { type: 'number', min: '20', max: '300' })}

@@ -17,7 +17,7 @@ export function candidatesCsv(rows: Row[], events: EventDef[], applications: App
   const sample = applications[0]
   const appHeads = sample ? applicationGroups(sample).flatMap((g) => g.rows.map(([k]) => `${g.title}: ${k}`)) : []
 
-  const head = ['ชื่อ-นามสกุล', 'อีเมล', 'เบอร์โทร', 'มหาวิทยาลัย', 'สาขา', 'ภาค (อีเวนต์)', 'วันสัมภาษณ์', 'เวลา', 'คิว', 'สถานะสัมภาษณ์', 'ผลพิจารณา', 'เหตุผล', 'บันทึกผลเมื่อ', ...appHeads]
+  const head = ['ชื่อ-นามสกุล', 'อีเมล', 'เบอร์โทร', 'มหาวิทยาลัย', 'สาขา', 'ภาค (อีเวนต์)', 'วันสัมภาษณ์', 'เวลา', 'คิว', 'สถานะสัมภาษณ์', 'ผลพิจารณา', 'เหตุผล', 'บันทึกผลเมื่อ', 'ID ร้าน', 'ชื่อร้าน', 'BU', ...appHeads]
 
   const lines = rows.map(({ a, b }) => {
     const ev = b && events.find((e) => e.id === b.eventId)
@@ -37,6 +37,9 @@ export function candidatesCsv(rows: Row[], events: EventDef[], applications: App
       RESULT_LABEL[a.result ?? 'pending'],
       a.reason ?? '',
       a.reviewedAt ? formatStamp(a.reviewedAt) : '',
+      a.store?.id ?? '',
+      a.store?.name ?? '',
+      a.store?.bu ?? '',
       ...answers,
     ]
   })

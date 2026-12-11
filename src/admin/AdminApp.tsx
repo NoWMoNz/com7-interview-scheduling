@@ -9,6 +9,7 @@ import { CandidateDrawer } from './CandidateDrawer'
 import { LinksPage } from './LinksPage'
 import { UsersPage } from './UsersPage'
 import { EventsPage } from './EventsPage'
+import { EmailPrompt } from './EmailPrompt'
 import { AnnouncePage } from './AnnouncePage'
 import { DashboardPage } from './DashboardPage'
 import { Mascot } from './Mascot'
@@ -246,6 +247,7 @@ export function AdminApp() {
       />
 
       <CandidateDrawer email={open} store={view} onClose={() => setOpen(null)} toast={toast} role={me.role} />
+      <EmailPrompt key={me.userId} needed={!me.email} toast={toast} />
       <Toasts items={toasts} />
     </div>
   )

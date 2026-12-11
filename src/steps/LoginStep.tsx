@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
 import { Eye, Spinner } from '../components/icons'
-import { signInCandidate } from '../store'
+import { signInCandidate, signInStaffFromCandidatePage } from '../store'
 import type { Stage } from '../components/Illustration'
 import { RegisterForm } from './RegisterForm'
 
@@ -66,6 +66,20 @@ function LoginForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
+    // no "@": a staff username (HR or interviewer), who goes to the HR page
+    if (!email.includes('@')) {
+      if (!email.trim() || !password) return fail('กรอกชื่อผู้ใช้และรหัสผ่าน')
+      setError(null)
+      setBusy(true)
+      const problem = await signInStaffFromCandidatePage(email, password)
+      if (problem) {
+        setBusy(false)
+        return fail(problem === 'invalid' ? 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' : 'เชื่อมต่อระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง')
+      }
+      // Root reloads the page when the hash moves to the other side (each side has its own session)
+      window.location.hash = '#/admin'
+      return
+    }
     if (!EMAIL_RE.test(email.trim())) return fail('อีเมลไม่ถูกต้อง ลองตรวจสอบตัวสะกดอีกครั้ง')
     if (password.length < 6) return fail('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร')
     setError(null)
@@ -92,14 +106,17 @@ function LoginForm({
       <p className="card-lead">
         เริ่มต้นด้วยการเข้าสู่ระบบ
         <br />
-        <span className="muted">ใช้อีเมลเดียวกับที่ส่งใบสมัคร</span>
+        <span className="muted">ใช้อีเมลเดียวกับที่ส่งใบสมัคร · ทีม HR และผู้สัมภาษณ์ใช้ชื่อผู้ใช้ได้เลย</span>
       </p>
 
       <div className="fields">
         <label className={`field ${email ? 'filled' : ''}`}>
           <input
-            type="email"
-            autoComplete="email"
+            type="text"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             value={email}
             onChange={(e) => {
               setEmail(e.target.value)
@@ -108,7 +125,7 @@ function LoginForm({
             placeholder=" "
             disabled={busy}
           />
-          <span className="field-label">อีเมล</span>
+          <span className="field-label">อีเมล หรือชื่อผู้ใช้</span>
           <span className="field-line" />
         </label>
 

@@ -13,13 +13,21 @@ if (!url || !key) throw new Error('VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE
  */
 export const area: 'staff' | 'candidate' = window.location.hash.startsWith('#/admin') ? 'staff' : 'candidate'
 
+export const CANDIDATE_STORAGE_KEY = 'sb-candidate-auth-token'
+
 export const supabase = createClient(url, key, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    ...(area === 'candidate' ? { storageKey: 'sb-candidate-auth-token' } : {}),
+    ...(area === 'candidate' ? { storageKey: CANDIDATE_STORAGE_KEY } : {}),
   },
 })
+
+/**
+ * A client on HR's session key, for a staff member who signs in from the candidate page. The page itself stays on the
+ * candidate key (its area is fixed when it loads), so the sign-in is saved for the HR side and the page then opens it.
+ */
+export const staffSideClient = () => createClient(url, key, { auth: { persistSession: true, autoRefreshToken: false } })
 
 /** staff sign in with a username; Supabase Auth needs an email, so each username maps to one that never receives mail */
 export const staffEmail = (username: string) => `${username.trim().toLowerCase()}@staff.internal`

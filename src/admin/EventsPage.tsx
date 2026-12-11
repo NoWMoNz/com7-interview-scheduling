@@ -7,7 +7,7 @@ import { Confirm } from './Confirm'
 import { IcClose, IcEdit, IcPlus, IcTrash } from './icons'
 import { useScrollToSpot } from './SpotBar'
 import type { Spot } from './insights'
-import { formatStamp } from './labels'
+import { REGIONS, formatStamp } from './labels'
 import { InterviewerPicker } from './InterviewerPicker'
 import { AdmDate, AdmSuggest, AdmTime } from './Pickers'
 
@@ -21,8 +21,6 @@ type Props = {
 }
 
 type Editing = { mode: 'add' } | { mode: 'edit'; ev: EventDef } | null
-
-const REGIONS = ['ภาคกลาง', 'ภาคเหนือ', 'ภาคตะวันออกเฉียงเหนือ', 'ภาคตะวันออก', 'ภาคตะวันตก', 'ภาคใต้']
 
 export function EventsPage({ store, toast, spot = null, editor }: Props) {
   const [editing, setEditing] = useState<Editing>(null)
@@ -333,10 +331,19 @@ function EventForm({
 
   useEffect(() => first.current?.focus(), [])
 
+  // the interviewers whose region is this event's name
+  const regionMates = (name: string) => staff.filter((s) => s.role === 'manager' && s.region && s.region.trim() === name.trim()).map((s) => s.userId)
+  // a new event starts with its region's interviewers until HR changes the list by hand
+  const pickedByHand = useRef(false)
+
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setF((s) => ({ ...s, [key]: value }))
     setErr(null)
+    if (key === 'name' && !orig && !pickedByHand.current) setWho(regionMates(String(value)))
   }
+
+  const mates = regionMates(f.name)
+  const missing = mates.filter((id) => !who.includes(id))
 
   const input = toInput(f)
   const days = rangeDays(input)
@@ -473,7 +480,26 @@ function EventForm({
         <fieldset className="adm-fs">
           <legend>ผู้สัมภาษณ์ของภาคนี้</legend>
           <small className="adm-dim">ทุกคนที่เลือกจะได้รับเชิญเข้าทุกนัดสัมภาษณ์ของภาคนี้ นัดจะขึ้นใน Google Calendar ของเขาพร้อมลิงก์ห้อง</small>
-          <InterviewerPicker staff={staff} value={who} onChange={setWho} />
+          {missing.length > 0 && (
+            <button
+              type="button"
+              className="adm-link"
+              onClick={() => {
+                pickedByHand.current = true
+                setWho([...who, ...missing])
+              }}
+            >
+              เพิ่มผู้สัมภาษณ์ {f.name.trim()} ที่ยังไม่ได้เลือก ({missing.length} คน)
+            </button>
+          )}
+          <InterviewerPicker
+            staff={staff}
+            value={who}
+            onChange={(ids) => {
+              pickedByHand.current = true
+              setWho(ids)
+            }}
+          />
         </fieldset>
 
         <label className="adm-check">

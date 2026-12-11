@@ -105,8 +105,8 @@ export function WaitingStep({ event, date, slot, meet, meetWaiting, status, anno
           <h3 className="res-title">คุณไม่ได้เข้าสัมภาษณ์ตามนัด</h3>
           <p className="res-body">
             {canRebook
-              ? 'ไม่เป็นไร จองคิวใหม่ได้เลย ถ้ามีเหตุจำเป็นหรืออยากให้ HR ช่วย ติดต่อ hr@comm7.co'
-              : 'ตอนนี้อีเวนต์นี้ไม่มีวันให้จองใหม่แล้ว เลือกอีเวนต์อื่น หรือติดต่อ hr@comm7.co'}
+              ? 'ไม่เป็นไร จองคิวใหม่ได้เลย'
+              : 'ตอนนี้อีเวนต์นี้ไม่มีวันให้จองใหม่แล้ว เลือกอีเวนต์อื่นได้เลย'}
           </p>
         </div>
         <div className="actions">
@@ -253,7 +253,7 @@ export function WaitingStep({ event, date, slot, meet, meetWaiting, status, anno
 
       <p className="wait-lock">
         {locked
-          ? 'ยกเลิกหรือเลื่อนนัดไม่ได้แล้ว เพราะเหลือไม่ถึง 24 ชั่วโมงก่อนสัมภาษณ์ ถ้ามีเหตุจำเป็นติดต่อ hr@comm7.co'
+          ? 'ยกเลิกหรือเลื่อนนัดไม่ได้แล้ว เพราะเหลือไม่ถึง 24 ชั่วโมงก่อนสัมภาษณ์'
           : `ยกเลิกหรือเลื่อนนัดได้ถึง ${formatShort(lockAt)} ${String(lockAt.getHours()).padStart(2, '0')}:${String(lockAt.getMinutes()).padStart(2, '0')} น. (ก่อนสัมภาษณ์ 24 ชั่วโมง)`}
       </p>
 

@@ -5,7 +5,7 @@ import { interviewDays } from '../events'
 import { Dropdown } from './Dropdown'
 import { applicationGroups } from '../application'
 import { ApplicationSheet } from './ApplicationSheet'
-import { downloadResume as fetchResume, isAnnounced, linkFor, moveBooking, noLinkLabel, parseKey, reviewAccount, shortLink, slotsForEvent, updateBooking, useStore, type Booking, type InterviewStatus, type Result, type Role } from '../store'
+import { downloadResume as fetchResume, isAnnounced, linkFor, findShop, moveBooking, noLinkLabel, parseKey, reviewAccount, shortLink, slotsForEvent, updateBooking, useStore, type Booking, type InterviewStatus, type Result, type Role, type Shop } from '../store'
 import { INTERVIEW_LABEL, INTERVIEW_STATUSES, NEEDS_REASON, RESULTS, RESULT_LABEL, formatPhone, formatStamp, initial } from './labels'
 import { IcClose } from './icons'
 import { Segmented } from './Segmented'
@@ -60,6 +60,9 @@ export function CandidateDrawer({ email, store, onClose, toast, role }: Props) {
   )
 }
 
+/** the file names every shop "ID9 : BN-Zeer-…": the ID is shown on its own sign, so the name leaves that prefix out */
+const plainShopName = (name: string) => name.replace(/^ID\d+\s*:\s*/i, '')
+
 function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'> & { email: string }) {
   const a = store.accounts.find((x) => x.email.toLowerCase() === email.toLowerCase())!
   const b = store.bookings.find((x) => x.email.toLowerCase() === email.toLowerCase())
@@ -99,14 +102,37 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
   useEffect(() => closeRef.current?.focus(), [])
 
   const needsReason = NEEDS_REASON.includes(result)
-  const dirty = result !== saved || (needsReason && reason.trim() !== (a.reason ?? '').trim())
+  const isPass = result === 'pass'
+
+  // a pass names the shop: the interviewer types its ID and the full name and BU appear under it
+  const [shopId, setShopId] = useState(a.store?.id ?? '')
+  const [looked, setLooked] = useState<{ id: string; shop: Shop | null | undefined } | null>(null)
+  const wanted = shopId.trim()
+  const known = wanted && a.store?.id === wanted ? a.store : null
+  useEffect(() => {
+    if (!isPass || !wanted || known) return
+    const id = window.setTimeout(() => void findShop(wanted).then((shop) => setLooked({ id: wanted, shop })), 250)
+    return () => window.clearTimeout(id)
+  }, [isPass, wanted, known])
+  // the shop for the ID typed now: a shop, null (no such ID), undefined (could not ask), 'checking'
+  const shop: Shop | null | undefined | 'checking' = !wanted ? null : (known ?? (looked?.id === wanted ? looked.shop : 'checking'))
+  const shopKind = !wanted ? 'idle' : shop === 'checking' ? 'wait' : shop ? 'ok' : shop === undefined ? 'error' : 'none'
+
+  const dirty =
+    result !== saved ||
+    (needsReason && reason.trim() !== (a.reason ?? '').trim()) ||
+    (isPass && wanted !== (a.store?.id ?? ''))
 
   const save = () => {
     if (needsReason && !reason.trim()) {
       setErr(`กรุณาระบุเหตุผลที่${result === 'fail' ? 'ไม่ผ่าน' : 'ผ่าน'}`)
       return
     }
-    reviewAccount(a.email, result, needsReason ? reason.trim() : '')
+    if (isPass && (!shop || shop === 'checking')) {
+      setErr(shop === 'checking' ? 'กำลังค้นหาร้าน รอสักครู่แล้วบันทึกอีกครั้ง' : 'กรุณากรอก ID ร้านที่มีอยู่ในรายชื่อ')
+      return
+    }
+    reviewAccount(a.email, result, needsReason ? reason.trim() : '', isPass && shop && shop !== 'checking' ? shop : undefined)
     setErr(null)
     toast(`บันทึกผล “${RESULT_LABEL[result]}” ให้${a.name}แล้ว`)
   }
@@ -285,6 +311,65 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
           }))}
         />
 
+        {/* a pass names the shop first: the ID is typed, the shop it matches is read back under the field */}
+        <AnimatePresence initial={false}>
+          {isPass && (
+            <motion.div
+              className="adm-shop"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+            >
+              <label className="adm-shopfield">
+                <span>ร้านที่ไปฝึกงาน</span>
+                <span className={`adm-shopbox ${shopKind}`}>
+                  <b aria-hidden>ID</b>
+                  <input
+                    value={shopId}
+                    onChange={(e) => {
+                      setShopId(e.target.value.replace(/\D/g, ''))
+                      setErr(null)
+                    }}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="เช่น 9"
+                    aria-label="ID ร้านที่ไปฝึกงาน"
+                  />
+                  {shopKind === 'wait' && <span className="adm-shopbox-spin" aria-hidden />}
+                </span>
+              </label>
+
+              {/* the field's note: always one line, so the form keeps its height while the ID is typed */}
+              <p className={`adm-shopnote ${shopKind}`} aria-live="polite">
+                {shopKind === 'idle' ? (
+                  'ใส่ ID ร้าน แล้วชื่อร้านจะขึ้นให้ตรวจตรงนี้'
+                ) : shopKind === 'wait' ? (
+                  'กำลังค้นหาร้าน…'
+                ) : shop && shop !== 'checking' ? (
+                  <>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m5 12.5 4.5 4.5L19 7.5" />
+                    </svg>
+                    <span>
+                      <strong>{plainShopName(shop.name)}</strong>
+                      {shop.bu && ` · ${shop.bu}`}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m6 6 12 12M18 6 6 18" />
+                    </svg>
+                    {shopKind === 'error'
+                      ? 'ค้นหาร้านไม่ได้ตอนนี้ ตรวจอินเทอร์เน็ตแล้วลองพิมพ์อีกครั้ง'
+                      : 'ไม่พบร้านรหัสนี้ ตรวจเลข ID อีกครั้ง'}
+                  </>
+                )}
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <AnimatePresence initial={false}>
           {needsReason && (
             <motion.label
@@ -313,12 +398,6 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
           </p>
         )}
 
-        <div className="adm-save">
-          <button className="btn-brand" onClick={save} disabled={!dirty}>
-            บันทึกผล
-          </button>
-          {a.reviewedAt && <small className="adm-dim">บันทึกล่าสุด {formatStamp(a.reviewedAt)}</small>}
-        </div>
         {ev && (
           <p className="adm-hint">
             {isAnnounced(ev)
@@ -328,6 +407,17 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
                 : 'ยังไม่ประกาศผล ผู้สมัครยังไม่เห็นผลนี้'}
           </p>
         )}
+
+        <div className="adm-save">
+          <button className="btn-brand" onClick={save} disabled={!dirty}>
+            บันทึกผล
+          </button>
+          {dirty ? (
+            <small className="adm-dirty">มีการแก้ไขที่ยังไม่บันทึก</small>
+          ) : (
+            a.reviewedAt && <small className="adm-dim">บันทึกล่าสุด {formatStamp(a.reviewedAt)}</small>
+          )}
+        </div>
       </section>
     </div>
   )

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes }
 import { AnimatePresence, motion } from 'framer-motion'
 import { findStaff, removeStaff, saveStaff, updateStaff, useStore, type Role, type Staff, type StaffError } from '../store'
 import { Confirm } from './Confirm'
-import { ROLE_LABEL, formatStamp, initial } from './labels'
+import { REGIONS, ROLE_LABEL, formatStamp, initial } from './labels'
 import { IcClose, IcPlus } from './icons'
+import { AdmSuggest } from './Pickers'
 import { Segmented } from './Segmented'
 
 type Props = {
@@ -84,6 +85,7 @@ export function UsersPage({ store, me, toast }: Props) {
                 <th>ชื่อ-สกุล</th>
                 <th>ชื่อผู้ใช้</th>
                 <th>บทบาท</th>
+                <th>ภาค</th>
                 <th>สร้างเมื่อ</th>
                 <th>
                   <span className="sr-only">จัดการ</span>
@@ -113,6 +115,7 @@ export function UsersPage({ store, me, toast }: Props) {
                     <td>
                       <span className={`adm-badge ${s.role === 'admin' ? 'role-admin' : 'r-pending'}`}>{ROLE_LABEL[s.role]}</span>
                     </td>
+                    <td>{s.region || <span className="adm-dim">–</span>}</td>
                     <td className="adm-dim">{formatStamp(s.createdAt)}</td>
                     <td className="adm-actions">
                       <button className="adm-link" onClick={() => setEditing({ mode: 'edit', user: s })}>
@@ -235,6 +238,7 @@ function StaffForm({
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>(orig?.role ?? 'manager')
   const [title, setTitle] = useState(orig?.title ?? '')
+  const [region, setRegion] = useState(orig?.region ?? '')
   const [email, setEmail] = useState(orig?.email ?? '')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -259,8 +263,8 @@ function StaffForm({
 
     setBusy(true)
     const problem = orig
-      ? await updateStaff(orig.username, { name: name.trim(), role, title: title.trim(), email: mail || undefined, ...(password ? { password } : {}) })
-      : await saveStaff({ username: username.trim().toLowerCase(), name: name.trim(), password, role, title: title.trim(), email: mail || undefined })
+      ? await updateStaff(orig.username, { name: name.trim(), role, title: title.trim(), region: role === 'manager' ? region.trim() : '', email: mail || undefined, ...(password ? { password } : {}) })
+      : await saveStaff({ username: username.trim().toLowerCase(), name: name.trim(), password, role, title: title.trim(), region: role === 'manager' ? region.trim() : '', email: mail || undefined })
     setBusy(false)
     if (problem) return setErr(STAFF_ERROR[problem])
     onSaved(orig ? `บันทึกข้อมูล ${name.trim()} แล้ว` : `เพิ่มบัญชี ${name.trim()} แล้ว`)
@@ -332,7 +336,14 @@ function StaffForm({
           )}
         </div>
 
-        {input('ตำแหน่ง', title, setTitle, { placeholder: role === 'manager' ? 'เช่น Design Lead' : 'เช่น Talent Acquisition' })}
+        {input('ตำแหน่ง', title, setTitle, { placeholder: role === 'manager' ? 'เช่น Area Sales Manager' : 'เช่น Talent Acquisition' })}
+        {role === 'manager' && (
+          <div className="adm-input">
+            <span>ภาค</span>
+            <AdmSuggest value={region} onChange={(v) => { setRegion(v); setErr(null) }} options={REGIONS} placeholder="เช่น ภาคเหนือ" />
+            <small className="adm-dim">ถูกเพิ่มเข้าอีเวนต์ที่ชื่อตรงกับภาคนี้ให้อัตโนมัติ · เว้นว่างได้</small>
+          </div>
+        )}
         {input('อีเมล (Google)', email, setEmail, { type: 'email', autoComplete: 'off', placeholder: 'name@gmail.com' }, 'ใช้ส่งคำเชิญสัมภาษณ์เข้า Google Calendar เมื่อถูกเลือกเป็นผู้สัมภาษณ์ของภาค · เว้นว่างได้')}
       </div>
 

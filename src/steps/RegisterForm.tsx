@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
 import { Eye, Spinner } from '../components/icons'
 import { GROUPS, emptyApplication, type Application } from '../application'
-import { firstName, registerCandidate, saveApplication, uploadResume } from '../store'
+import { firstName, precheckRegistration, registerCandidate, saveApplication, uploadResume, type RegisterError } from '../store'
 import type { Stage } from '../components/Illustration'
 import { ApplicationStep } from './ApplicationStep'
 
@@ -18,16 +18,31 @@ const PHONE_RE = /^0\d{9}$/
 
 type Values = {
   name: string
+  nationalId: string
   phone: string
   email: string
   password: string
   confirm: string
 }
 
-const EMPTY: Values = { name: '', phone: '', email: '', password: '', confirm: '' }
+const EMPTY: Values = { name: '', nationalId: '', phone: '', email: '', password: '', confirm: '' }
+
+const idDigits = (s: string) => s.replace(/\D/g, '')
+
+/** what to tell the person when the server says no */
+const PROBLEM: Record<RegisterError, string> = {
+  exists: 'อีเมลนี้สมัครสมาชิกแล้ว ลองเข้าสู่ระบบแทน',
+  id_taken: 'เลขบัตรประชาชนนี้มีบัญชีอยู่แล้ว ลองเข้าสู่ระบบด้วยอีเมลที่เคยสมัครไว้',
+  not_listed: 'ไม่พบเลขบัตรประชาชนนี้ในรายชื่อผู้สมัคร ตรวจสอบเลขอีกครั้ง หรือติดต่อ HR',
+  interview_failed: 'ขออภัย ผลสัมภาษณ์ของคุณไม่ผ่านเกณฑ์ จึงสมัครรอบนี้ไม่ได้',
+  unavailable: 'ตรวจสอบรายชื่อผู้สมัครไม่ได้ชั่วคราว ลองอีกครั้งในอีกสักครู่',
+  invalid: 'สร้างบัญชีไม่สำเร็จ ตรวจสอบข้อมูลแล้วลองอีกครั้ง',
+  network: 'สร้างบัญชีไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง',
+}
 
 function validate(v: Values): string | null {
   if (!v.name.trim()) return 'กรุณากรอกชื่อ-นามสกุล'
+  if (!/^\d{13}$/.test(idDigits(v.nationalId))) return 'เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก'
   if (!PHONE_RE.test(v.phone.replace(/[\s-]/g, ''))) return 'เบอร์โทรไม่ถูกต้อง ต้องเป็นตัวเลข 10 หลัก เช่น 081-234-5678'
   if (!EMAIL_RE.test(v.email.trim())) return 'อีเมลไม่ถูกต้อง ลองตรวจสอบตัวสะกดอีกครั้ง'
   if (v.password.length < 6) return 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร'
@@ -35,8 +50,8 @@ function validate(v: Values): string | null {
   return null
 }
 
-const blankApplication = (v: Values): Application =>
-  emptyApplication({
+const blankApplication = (v: Values): Application => ({
+  ...emptyApplication({
     name: v.name.trim(),
     phone: v.phone.replace(/[\s-]/g, ''),
     email: v.email.trim(),
@@ -44,7 +59,19 @@ const blankApplication = (v: Values): Application =>
     major: '',
     positionType: '',
     positionApplied: '',
-  })
+  }),
+  nationalId: idDigits(v.nationalId),
+})
+
+const registration = (v: Values, university = '', major = '') => ({
+  name: v.name.trim(),
+  phone: v.phone.replace(/[\s-]/g, ''),
+  email: v.email.trim().toLowerCase(),
+  password: v.password,
+  university,
+  major,
+  nationalId: idDigits(v.nationalId),
+})
 
 export function RegisterForm({ onSuccess, onFail, onSwitch, onMood }: Props) {
   const [v, setV] = useState<Values>(EMPTY)
@@ -67,39 +94,36 @@ export function RegisterForm({ onSuccess, onFail, onSwitch, onMood }: Props) {
     void controls.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.4 } })
   }
 
-  const toProfile = (e: FormEvent) => {
+  const toProfile = async (e: FormEvent) => {
     e.preventDefault()
+    if (busy) return
     const problem = validate(v)
     if (problem) return fail(problem)
     setError(null)
+    // ask the applicant sheet now, before the long application, so nobody fills it in for nothing
+    setBusy(true)
+    const refused = await precheckRegistration(registration(v))
+    setBusy(false)
+    if (refused) return fail(PROBLEM[refused])
     // the account page can be revisited: its fields refresh the profile, everything typed after stays
     const fresh = blankApplication(v)
-    setDraft((d) => (d ? { ...d, fullname: fresh.fullname, phone: fresh.phone, email: fresh.email } : fresh))
+    setDraft((d) =>
+      d ? { ...d, fullname: fresh.fullname, phone: fresh.phone, email: fresh.email, nationalId: fresh.nationalId } : fresh,
+    )
     setPhase('profile')
   }
 
   const finish = async () => {
     if (!draft || busy) return
     setBusy(true)
-    const account = {
-      name: v.name.trim(),
-      phone: v.phone.replace(/[\s-]/g, ''),
-      email: v.email.trim().toLowerCase(),
-      password: v.password,
-      university: draft.institution.trim(),
-      major: draft.major.trim(),
-    }
+    const account = registration(v, draft.institution.trim(), draft.major.trim())
     const problem = await registerCandidate(account)
     if (problem) {
       setBusy(false)
       // the account fields live on the first page: go back there to show what is wrong
       // (no shake: the form is only mounting again now)
       setPhase('account')
-      setError(
-        problem === 'exists'
-          ? 'อีเมลนี้สมัครสมาชิกแล้ว ลองเข้าสู่ระบบแทน'
-          : 'สร้างบัญชีไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง',
-      )
+      setError(PROBLEM[problem])
       onFail?.()
       return
     }
@@ -112,7 +136,7 @@ export function RegisterForm({ onSuccess, onFail, onSwitch, onMood }: Props) {
   const field = (
     key: keyof Values,
     label: string,
-    extra: { type?: string; autoComplete?: string; inputMode?: 'tel' | 'email' | 'text'; wide?: boolean } = {},
+    extra: { type?: string; autoComplete?: string; inputMode?: 'tel' | 'email' | 'text' | 'numeric'; wide?: boolean } = {},
   ) => (
     <label className={`field ${v[key] ? 'filled' : ''} ${extra.wide ? 'wide' : ''}`}>
       <input
@@ -159,6 +183,7 @@ export function RegisterForm({ onSuccess, onFail, onSwitch, onMood }: Props) {
 
       <div className="fields two">
         {field('name', 'ชื่อ-นามสกุล', { autoComplete: 'name', wide: true })}
+        {field('nationalId', 'เลขบัตรประชาชน 13 หลัก', { inputMode: 'numeric', autoComplete: 'off', wide: true })}
         {field('phone', 'เบอร์โทร', { type: 'tel', autoComplete: 'tel', inputMode: 'tel' })}
         {field('email', 'อีเมล', { type: 'email', autoComplete: 'email', inputMode: 'email' })}
         {field('password', 'รหัสผ่าน', { type: pwType, autoComplete: 'new-password' })}

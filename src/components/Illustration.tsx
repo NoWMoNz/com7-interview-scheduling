@@ -5,7 +5,7 @@ import { BLUSH, CLOUD, HAIR, HAIR_TO_ILLUSTRATION, LIP, MOLE, MOUTH_DARK, NOSE, 
 import { LOOK } from './look'
 
 /** How the character feels — driven by which step the candidate is on. */
-export type Mood = 'wave' | 'welcome' | 'browse' | 'think' | 'focus' | 'excited' | 'happy' | 'cheer' | 'comfort' | 'hope' | 'oops' | 'giggle' | 'sleepy' | 'shy'
+export type Mood = 'wave' | 'welcome' | 'browse' | 'think' | 'focus' | 'excited' | 'happy' | 'cheer' | 'comfort' | 'hope' | 'oops' | 'giggle' | 'sleepy' | 'shy' | 'curious' | 'present'
 
 type BubbleDef = { kind: 'speech' | 'thought'; w: number; text?: string; icon?: 'calendar' | 'clock' | 'briefcase' }
 
@@ -70,6 +70,25 @@ const FACES: Record<Mood, Face> = {
     mouth: 'M188 243 Q201 252 214 243',
     open: false, cheeks: 0.3, look: [-5, -3], eyeScale: 1.1, closed: false, tilt: 3, sweat: false,
     bubble: { kind: 'thought', w: 64, icon: 'briefcase' },
+  },
+  // the questions page: head tilted, one brow raised, a small smile, ready to be asked
+  curious: {
+    browL: 'M165 183 q14 -6 27 -2',
+    browR: 'M209 171 q14 -13 27 5',
+    mouth: 'M190 244 Q201 251 213 241',
+    open: false, cheeks: 0.35, look: [5, -4], eyeScale: 1.1, closed: false, tilt: -7, sweat: false,
+    bubble: { kind: 'speech', w: 164, text: 'มีอะไรสงสัยไหม?' },
+    move: 'sway',
+  },
+  // "my application": showing the candidate their own page. Eyes on the card on her left, a warm closed-lip smile, a slow nod.
+  // (what she says changes with where they stand; the face stays hers alone, so this page never looks like the booking steps)
+  present: {
+    browL: 'M165 181 q14 -7 27 -1',
+    browR: 'M209 180 q14 -7 27 1',
+    mouth: 'M187 242 Q201 252 215 242',
+    open: false, cheeks: 0.7, look: [-7, 1], eyeScale: 1.05, closed: false, tilt: 4, sweat: false,
+    bubble: { kind: 'speech', w: 140, text: 'ใบสมัครของคุณ' },
+    move: 'nod',
   },
   // pick a day: thinking it over
   think: {

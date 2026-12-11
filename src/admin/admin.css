@@ -1722,6 +1722,152 @@
   box-shadow: 0 0 0 4px rgba(88, 186, 71, 0.2);
 }
 
+/* a pass names the shop: a plain form field for the ID, the matched shop written under it as the field's note */
+.adm-shop {
+  /* room for the focus ring, which the height animation's overflow:hidden would otherwise clip */
+  margin: 0 -5px;
+  padding: 0 5px 2px;
+  overflow: hidden;
+}
+
+.adm-shopfield {
+  display: grid;
+  gap: 6px;
+}
+
+.adm-shopfield > span:first-child {
+  padding-top: 16px;
+  font-size: 14px;
+}
+
+.adm-shopbox {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  background: #fff;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.adm-shopbox:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px rgba(88, 186, 71, 0.2);
+}
+
+.adm-shopbox.none,
+.adm-shopbox.error {
+  border-color: var(--bad-ink);
+}
+
+.adm-shopbox.none:focus-within,
+.adm-shopbox.error:focus-within {
+  box-shadow: 0 0 0 4px rgba(179, 55, 43, 0.14);
+}
+
+.adm-shopbox b {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  padding: 0 12px 0 14px;
+  border-right: 1px solid var(--line);
+  color: var(--a-ink-3);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.adm-shopbox input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 14px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-weight: 500;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the box already shows the focus ring (:focus-within); the global ring would draw lines inside it */
+.adm .adm-shopbox input:focus-visible {
+  outline: none;
+}
+
+.adm-shopbox input::placeholder {
+  color: var(--a-ink-3);
+  font-weight: 400;
+}
+
+.adm-shopbox-spin {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 16px;
+  border: 2px solid var(--track-dash);
+  border-top-color: var(--track-ink);
+  border-radius: 50%;
+  animation: adm-spin 0.7s linear infinite;
+}
+
+@keyframes adm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* the note under the field: one line that reads the shop back, or says what is wrong */
+.adm-shopnote {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  margin: 8px 0 0;
+  padding: 0 2px;
+  color: var(--a-ink-3);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.adm-shopnote svg {
+  flex: none;
+}
+
+/* a found shop is highlighted: the full name and its BU in a light green pill */
+.adm-shopnote.ok {
+  padding: 4px 16px 4px 10px;
+  background: var(--track-wash);
+  border-radius: 16px;
+  color: var(--track-ink);
+}
+
+.adm-shopnote.ok svg {
+  color: var(--ok-ink);
+}
+
+.adm-shopnote strong {
+  color: var(--a-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adm-shopnote.none,
+.adm-shopnote.error {
+  color: var(--bad-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-shopbox-spin {
+    animation: none;
+  }
+}
+
 .adm-err {
   margin: 12px 0 0;
   color: var(--bad-ink);
@@ -1745,6 +1891,46 @@
 
 .adm-save .btn-brand:disabled {
   opacity: 0.4;
+}
+
+/* the result form's save bar: pinned to the bottom of the drawer, button on the right, state on the left */
+.adm-sec > .adm-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  margin: 18px -32px 0;
+  padding: 14px 32px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
+}
+
+.adm-dirty {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warn-ink);
+}
+
+.adm-dirty::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+@media (max-width: 520px) {
+  .adm-sec > .adm-save {
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
+
+  .adm-sec > .adm-save .btn-brand {
+    flex: 1;
+  }
 }
 
 /* ---------- buttons on light surfaces ---------- */
