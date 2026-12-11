@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion, useAnimationControls, useDragControls, useMotionValue } from 'framer-motion'
 import { Chevron } from '../components/icons'
-import { BLUSH, CLOUD, HAIR, LIP, MOLE, MOUTH_DARK, NOSE, PRINT, PRINT_GOLD, SKIN_SHADE, STAR, TEE, TEE_EDGE, FaceShape, Glasses, HairBack, HairFront } from '../components/character'
+import { BLUSH, CLOUD, HAIR, LIP, MOLE, MOUTH_DARK, NOSE, PRINT, PRINT_GOLD, SKIN_SHADE, STAR, TEE, TEE_EDGE, Accessories, FaceShape, HairBack, HairFront } from '../components/character'
 import { LOOK } from '../components/look'
 import type { Role, useStore } from '../store'
 import { ATTENTION, URGENT, buildInsights, type AdminPage, type GoOpts, type Insight } from './insights'
@@ -131,7 +131,7 @@ export function Mascot({ store, role, onGo }: Props) {
         const dy = e.clientY - (r.top + r.height * 0.5)
         const d = Math.hypot(dx, dy) || 1
         const k = Math.min(1, d / 200)
-        const reach = LOOK === 'glasses' ? 0.5 : 1 // behind the frames the eyes travel less, so the lashes never hit the rim
+        const reach = LOOK.glasses ? 0.5 : 1 // behind the frames the eyes travel less, so the lashes never hit the rim
         setLook({ x: (dx / d) * 3.4 * k * reach, y: (dy / d) * 2.6 * k * reach })
         wake()
       })
@@ -296,7 +296,7 @@ export function Mascot({ store, role, onGo }: Props) {
             onDoubleClick={tickle}
             onKeyDown={nudge}
           >
-            <Portrait f={f} look={look} sleepy={mood === 'sleepy'} glasses={LOOK === 'glasses'} />
+            <Portrait f={f} look={look} sleepy={mood === 'sleepy'} />
           </button>
           {attention > 0 && !open && (
             <span className="mascot-badge" aria-hidden>
@@ -355,7 +355,7 @@ export function Mascot({ store, role, onGo }: Props) {
 }
 
 /** the same character as the applicant page, bust only, on a brand-green disc */
-function Portrait({ f, look, sleepy, glasses }: { f: Face; look: { x: number; y: number }; sleepy: boolean; glasses: boolean }) {
+function Portrait({ f, look, sleepy }: { f: Face; look: { x: number; y: number }; sleepy: boolean }) {
   const spring = { type: 'spring', stiffness: 220, damping: 18 } as const
   return (
     <svg viewBox="0 0 120 120" className="mascot-svg" aria-hidden>
@@ -431,7 +431,7 @@ function Portrait({ f, look, sleepy, glasses }: { f: Face; look: { x: number; y:
 
         {/* curtain bangs last, so they fall over the brows and cheeks */}
         <HairFront />
-        {glasses && <Glasses />}
+        <Accessories />
       </g>
 
       {sleepy && (

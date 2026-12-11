@@ -633,6 +633,7 @@ export default function App() {
           <Illustration
             mood={mood}
             say={say}
+            suit={!view && (step === 4 || step === WAIT)}
             pickLabel={!view && step >= 2 && date ? formatShort(date) : undefined}
             pickSub={!view && step >= 2 && slot ? `${slot.time}–${slot.end} น.` : undefined}
           />

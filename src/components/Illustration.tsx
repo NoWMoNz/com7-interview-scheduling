@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, type TargetAndTransition } from 'framer-motion'
 import { Calendar } from './icons'
-import { BLUSH, CLOUD, HAIR, HAIR_TO_ILLUSTRATION, LIP, MOLE, MOUTH_DARK, NOSE, PRINT, PRINT_GOLD, SKIN_SHADE, STAR, TEE, TEE_EDGE, FaceShape, Glasses, HairBack, HairFront } from './character'
+import { BLAZER, BLAZER_EDGE, BLAZER_LAPEL, BLUSH, CLOUD, HAIR, HAIR_TO_ILLUSTRATION, LIP, MOLE, MOUTH_DARK, NOSE, PRINT, PRINT_GOLD, SKIN_SHADE, STAR, TEE, TEE_EDGE, Accessories, FaceShape, HairBack, HairFront } from './character'
 import { LOOK } from './look'
 
 /** How the character feels — driven by which step the candidate is on. */
@@ -290,9 +290,33 @@ type Props = {
   /** shown on the floating card once the candidate picks something */
   pickLabel?: string
   pickSub?: string
+  /** dressed for the interview: a navy blazer over the tee (the confirm step and the waiting room) */
+  suit?: boolean
 }
 
-export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
+/** the blazer, in the illustration's body space: two panels meeting in a V over the tee, notched lapels, a pink pocket square */
+function Blazer() {
+  const panel = 'M94 480 C94 404 100 352 130 322 C148 306 166 298 182 280 L200 412 L200 480 Z'
+  const lapel = 'M182 280 L193 374 L159 320 L169 311 L160 301 Q172 293 182 280 Z'
+  const mirror = 'translate(400 0) scale(-1 1)'
+  return (
+    <g>
+      {/* plain white in the V, so the tee's print never peeks out at the point */}
+      <path d="M182 282 Q200 307 218 282 L200 412 Z" fill={TEE} />
+      <path d={panel} fill={BLAZER} />
+      <path d={panel} transform={mirror} fill={BLAZER} />
+      <path d="M94 480 C94 404 100 352 130 322 C148 306 166 298 182 280 L200 412 L218 280 C234 298 252 306 270 322 C300 352 306 404 306 480" fill="none" stroke={BLAZER_EDGE} strokeWidth="2.500" strokeLinejoin="round" />
+      <path d={lapel} fill={BLAZER_LAPEL} stroke={BLAZER_EDGE} strokeWidth="2" strokeLinejoin="round" />
+      <path d={lapel} transform={mirror} fill={BLAZER_LAPEL} stroke={BLAZER_EDGE} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M232 366 L262 360 L258 352 L249 357 L244 349 L238 357 Z" fill={PRINT} />
+      <path d="M231 366 L264 359" stroke={BLAZER_EDGE} strokeWidth="2.500" strokeLinecap="round" />
+      <circle cx="200" cy="425" r="4.500" fill={BLAZER_EDGE} />
+      <circle cx="198.800" cy="423.800" r="1.300" fill="#fff" opacity=".35" />
+    </g>
+  )
+}
+
+export function Illustration({ mood, say, pickLabel, pickSub, suit = false }: Props) {
   // playful overrides: a poke makes her giggle, a minute alone makes her doze
   const [poke, setPoke] = useState<{ text: string; w: number } | null>(null)
   const [asleep, setAsleep] = useState(false)
@@ -337,7 +361,7 @@ export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
         const d = Math.hypot(dx, dy) || 1
         const k = Math.min(1, d / 260)
         // behind the frames her eyes may only travel a little, or the lashes hit the rim when the pointer rests far away
-        const reach = LOOK === 'glasses' ? 0.45 : 1
+        const reach = LOOK.glasses ? 0.45 : 1
         eyeX.set((dx / d) * 6 * k * reach)
         eyeY.set((dy / d) * 4.5 * k * reach)
       }
@@ -446,6 +470,21 @@ export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
                   ))}
                 </g>
 
+                {/* the blazer slips on over the tee for the interview pages and off again elsewhere */}
+                <AnimatePresence initial={false}>
+                  {suit && (
+                    <motion.g
+                      key="blazer"
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 10 }}
+                      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <Blazer />
+                    </motion.g>
+                  )}
+                </AnimatePresence>
+
                 {/* head — tilts as one piece around the neck; its own sway or nod rides on top of the mood's tilt */}
                 <motion.g
                   style={{ transformOrigin: '200px 290px', transformBox: 'view-box' }}
@@ -467,7 +506,7 @@ export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
                     <motion.path fill="none" stroke={HAIR} strokeWidth="2.100" strokeLinecap="round" initial={false} animate={{ d: f.browR }} transition={spring} />
 
                     {/* eyes: big and shiny. look direction + size are CSS-transitioned, blink is a CSS loop */}
-                    <g className="mood-t" style={{ transform: `translate(${f.look[0] * (LOOK === 'glasses' ? 0.25 : 0.5)}px, ${f.look[1] * (LOOK === 'glasses' ? 0.25 : 0.5)}px)` }}>
+                    <g className="mood-t" style={{ transform: `translate(${f.look[0] * (LOOK.glasses ? 0.25 : 0.5)}px, ${f.look[1] * (LOOK.glasses ? 0.25 : 0.5)}px)` }}>
                       <motion.g style={{ x: gazeX, y: gazeY }}>
                         <g className="blink" style={{ opacity: f.closed ? 0 : 1, transition: 'opacity .2s' }}>
                           {[179, 223].map((cx) => (
@@ -523,12 +562,10 @@ export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
                       <HairFront />
                     </g>
 
-                    {/* round black glasses, on top of everything; on or off is drawn at random each visit */}
-                    {LOOK === 'glasses' && (
-                      <g transform={HAIR_TO_ILLUSTRATION}>
-                        <Glasses />
-                      </g>
-                    )}
+                    {/* glasses, headset, clip or hat on top of everything; each is drawn at random each visit (look.ts) */}
+                    <g transform={HAIR_TO_ILLUSTRATION}>
+                      <Accessories />
+                    </g>
                   </g>
                 </g>
                 </motion.g>
