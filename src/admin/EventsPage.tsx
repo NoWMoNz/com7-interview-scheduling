@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { addDays, dateKey, formatShort, today } from '../data'
 import { formatRange, fromIso, rangeDays, sizeOf, toIso, validateEvent, type EventDef, type EventInput } from '../events'
-import { createEvent, editEvent, removeEvent, useStore } from '../store'
+import { createEvent, editEvent, removeEvent, setInterviewers, useStore, type Staff } from '../store'
 import { Confirm } from './Confirm'
 import { IcClose, IcEdit, IcPlus, IcTrash } from './icons'
 import { useScrollToSpot } from './SpotBar'
@@ -151,6 +151,8 @@ export function EventsPage({ store, toast, spot = null, editor }: Props) {
 
       <EventDrawer
         editing={editing}
+        staff={store.staff}
+        interviewers={store.interviewers}
         bookedOf={bookedOf}
         editor={editor}
         onClose={() => setEditing(null)}
@@ -181,12 +183,16 @@ export function EventsPage({ store, toast, spot = null, editor }: Props) {
 
 function EventDrawer({
   editing,
+  staff,
+  interviewers,
   bookedOf,
   editor,
   onClose,
   onSaved,
 }: {
   editing: Editing
+  staff: Staff[]
+  interviewers: Map<string, string[]>
   bookedOf: (id: string) => number
   editor: string
   onClose: () => void
@@ -217,6 +223,8 @@ function EventDrawer({
             <EventForm
               key={editing.mode === 'edit' ? editing.ev.id : '+'}
               editing={editing}
+              staff={staff}
+              picked={editing.mode === 'edit' ? (interviewers.get(editing.ev.id) ?? []) : []}
               booked={editing.mode === 'edit' ? bookedOf(editing.ev.id) : 0}
               editor={editor}
               onClose={onClose}
@@ -298,12 +306,17 @@ function toInput(f: Form): EventInput {
 
 function EventForm({
   editing,
+  staff,
+  picked,
   booked,
   editor,
   onClose,
   onSaved,
 }: {
   editing: Exclude<Editing, null>
+  staff: Staff[]
+  /** the staff already chosen as this region's interviewers */
+  picked: string[]
   booked: number
   editor: string
   onClose: () => void
@@ -311,6 +324,7 @@ function EventForm({
 }) {
   const orig = editing.mode === 'edit' ? editing.ev : null
   const [f, setF] = useState<Form>(() => initialForm(orig))
+  const [who, setWho] = useState<string[]>(picked)
   const [err, setErr] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [now] = useState(() => Date.now())
@@ -344,12 +358,17 @@ function EventForm({
     }
     if (orig) {
       editEvent(orig.id, clean, { by: editor, reason: reason.trim() })
+      void setInterviewers(orig.id, who)
       onSaved(`บันทึกอีเวนต์ ${clean.name} แล้ว`)
     } else {
-      createEvent(clean)
+      const made = createEvent(clean)
+      void setInterviewers(made.id, who)
       onSaved(`สร้างอีเวนต์ ${clean.name} แล้ว`)
     }
   }
+
+  const toggleWho = (id: string) => setWho((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]))
+  const invitable = [...staff].sort((a, b) => a.name.localeCompare(b.name, 'th'))
 
 
   const field = (label: string, key: 'bookFrom' | 'bookUntil' | 'interviewFrom' | 'interviewTo' | 'dayStart' | 'dayEnd' | 'minutes' | 'capacity', type: 'date' | 'time' | 'number', extra: { min?: number; max?: number; suffix?: string } = {}) => {
@@ -452,6 +471,21 @@ function EventForm({
             <small className="adm-dim">กดวันที่ที่ไม่สัมภาษณ์ ผู้สมัครจะจองวันนั้นไม่ได้ คิวที่จองไว้แล้วยังอยู่</small>
           </fieldset>
         )}
+
+        <fieldset className="adm-fs">
+          <legend>ผู้สัมภาษณ์ของภาคนี้</legend>
+          <small className="adm-dim">ทุกคนที่เลือกจะได้รับเชิญเข้าทุกนัดสัมภาษณ์ของภาคนี้ นัดจะขึ้นใน Google Calendar ของเขาพร้อมลิงก์ห้อง</small>
+          <div className="adm-who">
+            {invitable.map((s) => (
+              <label key={s.userId} className={`adm-check ${s.email ? '' : 'off'}`}>
+                <input type="checkbox" checked={who.includes(s.userId)} onChange={() => toggleWho(s.userId)} disabled={!s.email && !who.includes(s.userId)} />
+                <span>
+                  {s.name} <em className="adm-dim">{s.email ?? 'ยังไม่มีอีเมล (เพิ่มในเมนูจัดการผู้ใช้)'}</em>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <label className="adm-check">
           <input type="checkbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} />

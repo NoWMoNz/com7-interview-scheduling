@@ -82,10 +82,16 @@ async function sync(cfg: Config, email: string) {
   /** still trying until the last attempt, so the screens keep saying "being made" instead of flashing a failure */
   const status = (ok: boolean) => (ok ? 'ready' : attempts >= MAX_ROOM_ATTEMPTS ? 'failed' : 'pending')
 
-  const [{ data: ev }, { data: c }] = await Promise.all([
+  const [{ data: ev }, { data: c }, { data: ivs }] = await Promise.all([
     admin.from('events').select('name').eq('id', b.event_id).maybeSingle(),
     admin.from('candidates').select('name, phone').eq('email', email).maybeSingle(),
+    // the interviewers HR picked for this region: they are invited to its interviews too
+    admin.from('event_interviewers').select('staff:staff_id(email)').eq('event_id', b.event_id),
   ])
+  const interviewerEmails = (ivs ?? [])
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .map((r: any) => (Array.isArray(r.staff) ? r.staff[0]?.email : r.staff?.email) as string | null | undefined)
+    .filter((e): e is string => !!e)
   const code = `A${String(b.queue).padStart(2, '0')}`
   const payload = {
     title: `สัมภาษณ์ฝึกงาน ${ev?.name ?? ''} · ${c?.name ?? email} (คิว ${code})`,
@@ -104,7 +110,7 @@ async function sync(cfg: Config, email: string) {
     // instead of making a second one (booked_at changes with every new booking, so a re-booking never matches an old event)
     key: `${email}|${b.booked_at}`,
     // sample and test addresses can never receive mail: inviting them would only bounce back to the calendar owner
-    attendees: UNDELIVERABLE.test(email) ? [] : [email],
+    attendees: [...new Set([email, ...interviewerEmails])].filter((e) => !UNDELIVERABLE.test(e)),
   }
 
   const reply = await callScript(cfg, b.meet_event_id ? { action: 'update', eventId: b.meet_event_id, ...payload } : { action: 'create', ...payload })

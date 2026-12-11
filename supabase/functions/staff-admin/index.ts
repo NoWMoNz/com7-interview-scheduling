@@ -14,6 +14,7 @@ const cors = {
 const reply = (body: unknown) => new Response(JSON.stringify(body), { headers: { ...cors, 'Content-Type': 'application/json' } })
 
 const USERNAME_RE = /^[a-z0-9._-]{2,30}$/
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ROLES = ['admin', 'manager']
 const staffEmail = (username: string) => `${username}@staff.internal`
 const str = (v: unknown, max = 120) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -40,6 +41,9 @@ Deno.serve(async (req) => {
   const name = str(body.name)
   const title = str(body.title)
   const role = typeof body.role === 'string' ? body.role : ''
+  // where interview invitations go; empty clears it
+  const email = str(body.email, 120).toLowerCase()
+  if (email && !EMAIL_RE.test(email)) return reply({ ok: false, error: 'invalid' })
 
   const countAdmins = async () => (await admin.from('staff').select('user_id', { count: 'exact', head: true }).eq('role', 'admin')).count ?? 0
 
@@ -49,7 +53,7 @@ Deno.serve(async (req) => {
     if (taken) return reply({ ok: false, error: 'exists' })
     const { data: created, error } = await admin.auth.admin.createUser({ email: staffEmail(username), password, email_confirm: true, user_metadata: { name } })
     if (error || !created.user) return reply({ ok: false, error: /already|registered|exists/i.test(error?.message ?? '') ? 'exists' : 'failed' })
-    const { error: rowError } = await admin.from('staff').insert({ user_id: created.user.id, username, name, role, title })
+    const { error: rowError } = await admin.from('staff').insert({ user_id: created.user.id, username, name, role, title, email: email || null })
     if (rowError) {
       await admin.auth.admin.deleteUser(created.user.id)
       return reply({ ok: false, error: 'failed' })
@@ -68,7 +72,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.auth.admin.updateUserById(target.user_id, { password })
       if (error) return reply({ ok: false, error: 'failed' })
     }
-    const { error } = await admin.from('staff').update({ name, role, title }).eq('user_id', target.user_id)
+    const { error } = await admin.from('staff').update({ name, role, title, email: email || null }).eq('user_id', target.user_id)
     return reply(error ? { ok: false, error: 'failed' } : { ok: true })
   }
 

@@ -235,6 +235,7 @@ function StaffForm({
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>(orig?.role ?? 'manager')
   const [title, setTitle] = useState(orig?.title ?? '')
+  const [email, setEmail] = useState(orig?.email ?? '')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const first = useRef<HTMLInputElement>(null)
@@ -253,11 +254,13 @@ function StaffForm({
       if (findStaff(username)) return setErr('ชื่อผู้ใช้นี้มีอยู่แล้ว')
     }
     if ((!orig || password) && password.length < 5) return setErr('รหัสผ่านต้องมีอย่างน้อย 5 ตัวอักษร')
+    const mail = email.trim().toLowerCase()
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return setErr('อีเมลไม่ถูกต้อง ลองตรวจสอบตัวสะกดอีกครั้ง')
 
     setBusy(true)
     const problem = orig
-      ? await updateStaff(orig.username, { name: name.trim(), role, title: title.trim(), ...(password ? { password } : {}) })
-      : await saveStaff({ username: username.trim().toLowerCase(), name: name.trim(), password, role, title: title.trim() })
+      ? await updateStaff(orig.username, { name: name.trim(), role, title: title.trim(), email: mail || undefined, ...(password ? { password } : {}) })
+      : await saveStaff({ username: username.trim().toLowerCase(), name: name.trim(), password, role, title: title.trim(), email: mail || undefined })
     setBusy(false)
     if (problem) return setErr(STAFF_ERROR[problem])
     onSaved(orig ? `บันทึกข้อมูล ${name.trim()} แล้ว` : `เพิ่มบัญชี ${name.trim()} แล้ว`)
@@ -330,6 +333,7 @@ function StaffForm({
         </div>
 
         {input('ตำแหน่ง', title, setTitle, { placeholder: role === 'manager' ? 'เช่น Design Lead' : 'เช่น Talent Acquisition' })}
+        {input('อีเมล (Google)', email, setEmail, { type: 'email', autoComplete: 'off', placeholder: 'name@gmail.com' }, 'ใช้ส่งคำเชิญสัมภาษณ์เข้า Google Calendar เมื่อถูกเลือกเป็นผู้สัมภาษณ์ของภาค · เว้นว่างได้')}
       </div>
 
       {err && (

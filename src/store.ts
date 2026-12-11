@@ -54,14 +54,16 @@ export type Staff = {
   name: string
   role: Role
   title: string
+  /** where the interview invitations go (Google Calendar); optional */
+  email?: string
   createdAt: number
 }
 
 type Review = { result: Result; reason: string; reviewedAt?: number }
 
-type Table = 'events' | 'slot_usage' | 'candidates' | 'reviews' | 'bookings' | 'applications' | 'staff'
+type Table = 'events' | 'slot_usage' | 'candidates' | 'reviews' | 'bookings' | 'applications' | 'staff' | 'event_interviewers'
 const PUBLIC: Table[] = ['events', 'slot_usage']
-const ALL: Table[] = ['events', 'slot_usage', 'candidates', 'reviews', 'bookings', 'applications', 'staff']
+const ALL: Table[] = ['events', 'slot_usage', 'candidates', 'reviews', 'bookings', 'applications', 'staff', 'event_interviewers']
 
 const state = {
   ready: false,
@@ -72,6 +74,8 @@ const state = {
   bookings: [] as Booking[],
   applications: [] as Application[],
   staff: [] as Staff[],
+  /** the interviewers invited to every interview of a region: event id → staff user ids (staff only) */
+  interviewers: new Map<string, string[]>(),
   /** seats taken per slot, keyed `${eventId}|${date}|${time}`: counts everyone, not just who this person can see */
   seats: new Map<string, number>(),
 }
@@ -232,6 +236,7 @@ async function load(t: Table) {
     if (t === 'bookings') state.bookings = []
     if (t === 'applications') state.applications = []
     if (t === 'staff') state.staff = []
+    if (t === 'event_interviewers') state.interviewers = new Map()
     return
   }
   switch (t) {
@@ -270,7 +275,7 @@ async function load(t: Table) {
       break
     }
     case 'staff': {
-      const { data, error } = await supabase.from('staff').select('user_id, username, name, role, title, created_at')
+      const { data, error } = await supabase.from('staff').select('user_id, username, name, role, title, email, created_at')
       if (!error) {
         state.staff = data.map((r) => ({
           userId: r.user_id,
@@ -278,8 +283,18 @@ async function load(t: Table) {
           name: r.name,
           role: r.role as Role,
           title: r.title,
+          email: r.email ?? undefined,
           createdAt: ms(r.created_at) ?? Date.now(),
         }))
+      }
+      break
+    }
+    case 'event_interviewers': {
+      const { data, error } = await supabase.from('event_interviewers').select('event_id, staff_id')
+      if (!error) {
+        const m = new Map<string, string[]>()
+        for (const r of data) m.set(r.event_id, [...(m.get(r.event_id) ?? []), r.staff_id])
+        state.interviewers = m
       }
       break
     }
@@ -428,12 +443,32 @@ export const newEventId = () => `evt-${Date.now().toString(36)}${Math.floor(Math
 
 export const findEvent = (id: string) => state.events.find((e) => e.id === id)
 
+/** a new event's insert still in flight: the rows that point at it (its interviewers) wait for it */
+const eventWrites = new Map<string, Promise<void>>()
+
 export function createEvent(input: EventInput): EventDef {
   const ev: EventDef = { ...input, id: newEventId(), createdAt: Date.now(), edits: [] }
   state.events = [...state.events, ev]
   emit()
-  void remote(() => supabase.from('events').insert(eventRow(ev)), ['events'])
+  const write = remote(() => supabase.from('events').insert(eventRow(ev)), ['events'])
+  eventWrites.set(ev.id, write)
+  void write.finally(() => eventWrites.delete(ev.id))
   return ev
+}
+
+export const interviewersOf = (eventId: string) => state.interviewers.get(eventId) ?? []
+
+/** HR picks who interviews for a region: they are invited to every interview of it (their Calendar gets the event) */
+export async function setInterviewers(eventId: string, staffIds: string[]) {
+  const before = state.interviewers.get(eventId) ?? []
+  const add = staffIds.filter((id) => !before.includes(id))
+  const drop = before.filter((id) => !staffIds.includes(id))
+  if (add.length === 0 && drop.length === 0) return
+  state.interviewers = new Map(state.interviewers).set(eventId, staffIds)
+  emit()
+  await eventWrites.get(eventId)
+  if (add.length) await remote(() => supabase.from('event_interviewers').insert(add.map((staff_id) => ({ event_id: eventId, staff_id }))), ['event_interviewers'])
+  if (drop.length) await remote(() => supabase.from('event_interviewers').delete().eq('event_id', eventId).in('staff_id', drop), ['event_interviewers'])
 }
 
 export function updateEvent(id: string, patch: Partial<EventDef>) {
@@ -656,7 +691,7 @@ async function staffAdmin(body: Record<string, unknown>): Promise<StaffError | n
 
 export const saveStaff = (s: Omit<Staff, 'userId' | 'createdAt'> & { password: string }) => staffAdmin({ action: 'create', ...s })
 
-export const updateStaff = (username: string, patch: Pick<Staff, 'name' | 'role' | 'title'> & { password?: string }) =>
+export const updateStaff = (username: string, patch: Pick<Staff, 'name' | 'role' | 'title' | 'email'> & { password?: string }) =>
   staffAdmin({ action: 'update', username, ...patch })
 
 export const removeStaff = (username: string) => staffAdmin({ action: 'delete', username })
@@ -676,6 +711,8 @@ type Snapshot = {
   staff: Staff[]
   events: EventDef[]
   applications: Application[]
+  /** event id → staff user ids invited to its interviews */
+  interviewers: Map<string, string[]>
   /** changes whenever seat counts change: a dependency for anything built on slotsForEvent */
   seats: Map<string, number>
 }
@@ -691,6 +728,7 @@ function getSnapshot(): Snapshot {
       staff: state.staff,
       events: state.events,
       applications: state.applications,
+      interviewers: state.interviewers,
       seats: state.seats,
     }
   }

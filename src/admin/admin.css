@@ -1700,6 +1700,30 @@
   cursor: pointer;
 }
 
+/* the interviewers of a region: a checkbox per person, the email small under the name */
+.adm-who {
+  display: grid;
+  gap: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.adm-who .adm-check {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.adm-who .adm-check em {
+  display: block;
+  font-style: normal;
+  font-size: 13px;
+}
+
+.adm-who .adm-check.off {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .adm-links {
   margin: 0;
   padding: 0;
