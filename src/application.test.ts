@@ -26,33 +26,34 @@ describe('ageFromBirth', () => {
   })
 })
 
+const personal = (): Application => ({
+  ...base(),
+  nickname: 'นัท',
+  gender: 'ชาย',
+  birthdate: '2002-01-01',
+  age: 24,
+  weight: '60',
+  height: '170',
+  shirtSize: 'L',
+  nationalId: '1234567890123',
+  nationality: 'ไทย',
+})
+
+const contact = (): Application => ({
+  ...base(),
+  maritalStatus: 'โสด',
+  military: 'ผ่านการเกณฑ์ทหารแล้ว',
+  currentAddress: 'กรุงเทพ',
+  lineId: 'nat',
+})
+
 describe('validateGroup personal', () => {
-  const ok = (): Application => ({
-    ...base(),
-    nickname: 'นัท',
-    gender: 'ชาย',
-    birthdate: '2002-01-01',
-    age: 24,
-    weight: '60',
-    height: '170',
-    nationalId: '1234567890123',
-    nationality: 'ไทย',
-    maritalStatus: 'โสด',
-    military: 'ผ่านการเกณฑ์ทหารแล้ว',
-    currentAddress: 'กรุงเทพ',
-    lineId: 'nat',
-  })
+  const ok = personal
   it('accepts a complete group', () => {
     expect(validateGroup('personal', ok(), TODAY)).toEqual({})
   })
-  it('checks national id and phone length', () => {
+  it('checks the national id length', () => {
     expect(validateGroup('personal', { ...ok(), nationalId: '123' }, TODAY)).toHaveProperty('nationalId')
-    expect(validateGroup('personal', { ...ok(), phone: '812345678' }, TODAY)).toHaveProperty('phone')
-  })
-  it('requires a reason only for the exempt military status', () => {
-    const exempt = { ...ok(), military: 'ได้รับการยกเว้น', militaryReason: '' }
-    expect(validateGroup('personal', exempt, TODAY)).toHaveProperty('militaryReason')
-    expect(validateGroup('personal', { ...ok(), militaryReason: '' }, TODAY)).not.toHaveProperty('militaryReason')
   })
   it('bounds weight and height', () => {
     for (const w of ['19', '301']) expect(validateGroup('personal', { ...ok(), weight: w }, TODAY)).toHaveProperty('weight')
@@ -65,41 +66,52 @@ describe('validateGroup personal', () => {
   })
 })
 
+describe('validateGroup contact', () => {
+  const ok = contact
+  it('accepts a complete group', () => {
+    expect(validateGroup('contact', ok(), TODAY)).toEqual({})
+  })
+  it('checks the phone length', () => {
+    expect(validateGroup('contact', { ...ok(), phone: '812345678' }, TODAY)).toHaveProperty('phone')
+  })
+  it('requires a reason only for the exempt military status', () => {
+    const exempt = { ...ok(), military: 'ได้รับการยกเว้น', militaryReason: '' }
+    expect(validateGroup('contact', exempt, TODAY)).toHaveProperty('militaryReason')
+    expect(validateGroup('contact', { ...ok(), militaryReason: '' }, TODAY)).not.toHaveProperty('militaryReason')
+  })
+})
+
 describe('validateGroup job', () => {
   const ok = (): Application => ({
     ...base(),
     preferredProvince: 'กรุงเทพมหานคร',
     preferredProvince2: 'นนทบุรี',
     preferredProvince3: '',
-    expectedSalary: '15000',
-    availableStartDate: '2026-12-09',
   })
-  it('accepts today as start date, rejects yesterday', () => {
+  it('accepts a complete group', () => {
     expect(validateGroup('job', ok(), TODAY)).toEqual({})
-    expect(validateGroup('job', { ...ok(), availableStartDate: '2026-12-08' }, TODAY)).toHaveProperty('availableStartDate')
   })
   it('needs the first province, the other two are optional but must differ', () => {
     expect(validateGroup('job', { ...ok(), preferredProvince: '' }, TODAY)).toHaveProperty('preferredProvince')
     expect(validateGroup('job', { ...ok(), preferredProvince2: '' }, TODAY)).toEqual({})
     expect(validateGroup('job', { ...ok(), preferredProvince3: 'นนทบุรี' }, TODAY)).toHaveProperty('preferredProvince3')
   })
-  it('rejects negative salary', () => {
-    expect(validateGroup('job', { ...ok(), expectedSalary: '-1' }, TODAY)).toHaveProperty('expectedSalary')
+})
+
+describe('validateGroup education', () => {
+  const ok = (): Application => ({ ...base(), highestEducation: 'ปริญญาตรี', studyYear: 'ปี 3' })
+  it('accepts a complete group', () => {
+    expect(validateGroup('education', ok(), TODAY)).toEqual({})
+  })
+  it('requires level, year of study and major', () => {
+    expect(Object.keys(validateGroup('education', { ...ok(), highestEducation: '', studyYear: '', major: '' }, TODAY))).toEqual(
+      expect.arrayContaining(['highestEducation', 'studyYear', 'major']),
+    )
   })
 })
 
-describe('validateGroup education / experience / resume', () => {
-  it('requires every education field', () => {
-    expect(Object.keys(validateGroup('education', { ...base(), highestEducation: '', faculty: '' }, TODAY))).toEqual(
-      expect.arrayContaining(['highestEducation', 'faculty']),
-    )
-  })
-  it('requires sale experience to be a non-negative number', () => {
-    const e: Application = { ...base(), workLocation: 'x', workPeriod: '1 ปี', workPosition: 'x', workDescription: 'x', saleExperience: '0' }
-    expect(validateGroup('experience', e, TODAY)).toEqual({})
-    expect(validateGroup('experience', { ...e, saleExperience: '-1' }, TODAY)).toHaveProperty('saleExperience')
-  })
-  it('requires PDPA', () => {
+describe('validateGroup resume', () => {
+  it('requires PDPA, the file is optional', () => {
     expect(validateGroup('resume', { ...base(), pdpa: false }, TODAY)).toHaveProperty('pdpa')
     expect(validateGroup('resume', { ...base(), pdpa: true }, TODAY)).toEqual({})
   })
@@ -115,10 +127,17 @@ describe('checkResume', () => {
   })
 })
 
+describe('personal t-shirt size', () => {
+  it('is required', () => {
+    expect(validateGroup('personal', { ...base(), shirtSize: '' }, TODAY)).toHaveProperty('shirtSize')
+  })
+})
+
 describe('applicationGroups', () => {
-  it('shows dates the Thai way, like the rest of the site', () => {
-    const rows = applicationGroups({ ...base(), birthdate: '2002-03-14', age: 24, availableStartDate: '2026-12-23' }).flatMap((g) => g.rows)
+  it('shows the birth date the Thai way, like the rest of the site', () => {
+    const rows = applicationGroups({ ...base(), birthdate: '2002-03-14', age: 24, shirtSize: 'L', studyYear: 'ปี 3' }).flatMap((g) => g.rows)
     expect(rows).toContainEqual(['วันเกิด / อายุ', '14 มี.ค. 2545 · 24 ปี'])
-    expect(rows).toContainEqual(['เริ่มงานได้', '23 ธ.ค. 2569'])
+    expect(rows).toContainEqual(['ไซส์เสื้อ', 'L'])
+    expect(rows).toContainEqual(['ชั้นปี', 'ปี 3'])
   })
 })

@@ -373,7 +373,11 @@ export default function App() {
       : step === WAIT && waitHeadline
         ? waitHeadline
         : step === 0
-      ? { key: 'login', lines: ['เข้าสู่ระบบเพื่อนัด'], tail: '', hl: 'สัมภาษณ์ฝึกงาน' }
+      ? registering
+        ? stage
+          ? { key: 'apply', lines: ['กรอกใบสมัครให้ครบ'], tail: 'แล้วไป', hl: 'เลือกวันสัมภาษณ์' }
+          : { key: 'register', lines: ['สมัครสมาชิกเพื่อนัด'], tail: '', hl: 'สัมภาษณ์ฝึกงาน' }
+        : { key: 'login', lines: ['เข้าสู่ระบบเพื่อนัด'], tail: '', hl: 'สัมภาษณ์ฝึกงาน' }
       : step === 1 || !event
         ? { key: 'pick', lines: [`สวัสดีคุณ${user?.name ?? ''} สนใจฝึกงานกับเรา`], tail: 'ใน', hl: 'ภาคไหนดี' }
         : step < WAIT || !date
@@ -406,7 +410,7 @@ export default function App() {
     <div className="app">
       <Header onContact={() => toast('ส่งข้อความถึงทีม HR ได้ที่ hr@comm7.co')} />
 
-      <main className="hero">
+      <main className={`hero ${step === 0 && registering && stage ? 'filling' : ''}`}>
         <section className="hero-main">
           <Headline phaseKey={headline.key} lines={headline.lines} tail={headline.tail} highlight={headline.hl} />
 

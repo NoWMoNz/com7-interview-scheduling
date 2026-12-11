@@ -154,7 +154,7 @@ export function RegisterForm({ onSuccess, onFail, onSwitch, onMood }: Props) {
       <p className="card-lead">
         สมัครสมาชิกใหม่
         <br />
-        <span className="muted">เริ่มจากบัญชี แล้วกรอกใบสมัครอีก 5 ส่วน กรอกครั้งเดียวใช้ได้ทุกอีเวนต์</span>
+        <span className="muted">เริ่มจากบัญชี แล้วกรอกใบสมัครอีก {GROUPS.length} ส่วน กรอกครั้งเดียวใช้ได้ทุกอีเวนต์</span>
       </p>
 
       <div className="fields two">

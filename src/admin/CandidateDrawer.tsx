@@ -76,7 +76,8 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
   const groups = app
     ? [
         ...applicationGroups(app),
-        { title: 'เรซูเม่', rows: [['ไฟล์', app.resume ? app.resume.name : 'ไม่ได้แนบ ระบบสร้างใบสมัครเป็น PDF ให้จากข้อมูลที่กรอก']] as [string, string][] },
+        // only applications filed while the form still had a resume page carry a file
+        ...(app.resume ? [{ title: 'เรซูเม่', rows: [['ไฟล์', app.resume.name]] as [string, string][] }] : []),
       ]
     : []
   const [openGroups, setOpenGroups] = useState<string[]>(['งานที่สมัคร'])
@@ -177,7 +178,7 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
                 ดูใบสมัคร
               </button>
               <button className="adm-btn" onClick={() => void downloadResume()}>
-                ดาวน์โหลดเรซูเม่
+                {app.resume ? 'ดาวน์โหลดเรซูเม่' : 'ดาวน์โหลดใบสมัคร'}
               </button>
             </div>
             <AnimatePresence>

@@ -10,6 +10,7 @@
   --focus: #3e9a31;
   --ok: #6FDB5C;
   --on-dark-2: rgba(255, 255, 255, 0.58);
+  --edge: #727272; /* the outline of a field on the dark card */
   --display: 'Prompt', 'IBM Plex Sans Thai', system-ui, sans-serif;
   --body: 'IBM Plex Sans Thai', 'Prompt', system-ui, sans-serif;
 }
@@ -610,7 +611,7 @@ button:disabled {
   padding: 20px 52px 0 16px;
   background: var(--field);
   color: #fff;
-  border: 1.5px solid #4c4c4c;
+  border: 1.5px solid var(--edge);
   border-radius: 8px;
   font-size: 17px;
   outline: none;
@@ -1063,7 +1064,7 @@ button:disabled {
   padding: 10px 14px;
   background: var(--field);
   color: #fff;
-  border: 1.5px solid #4c4c4c;
+  border: 1.5px solid var(--edge);
   border-radius: 8px;
   font-size: 15px;
   resize: none;
@@ -1867,36 +1868,11 @@ button:disabled {
 
 /* ------------------------------------------------------- application form */
 
-.appstep .app-prog {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-  margin: 4px 0 6px;
-}
-
-.app-prog i {
-  height: 4px;
-  border-radius: 4px;
-  background: #4c4c4c;
-  transition: background 0.3s;
-}
-
-.app-prog i.done,
-.app-prog i.on {
-  background: var(--brand);
-}
-
-.app-prog-cap {
-  margin: 0 0 16px;
-  color: var(--on-dark-2);
-  font-size: 14px;
-}
-
 .field textarea {
   width: 100%;
   background: var(--field);
   color: #fff;
-  border: 1.5px solid #4c4c4c;
+  border: 1.5px solid var(--edge);
   border-radius: 8px;
   font-size: 17px;
   outline: none;
@@ -1966,7 +1942,7 @@ button:disabled {
   overscroll-behavior: contain;
   list-style: none;
   background: #242424;
-  border: 1px solid #4c4c4c;
+  border: 1px solid var(--edge);
   border-radius: 16px;
   box-shadow:
     0 2px 4px rgba(0, 0, 0, 0.25),
@@ -2045,23 +2021,6 @@ button:disabled {
 .combo-empty {
   color: var(--on-dark-2);
   cursor: default !important;
-}
-
-.app-pdpa {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 14px;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.app-pdpa input {
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
-  accent-color: var(--brand);
-  flex: none;
 }
 
 @media (max-width: 640px) {
@@ -2161,7 +2120,7 @@ button:disabled {
   font-family: inherit;
   padding: 12px 10px 8px;
   background: #242424;
-  border: 1px solid #4c4c4c;
+  border: 1px solid var(--edge);
   border-radius: 16px;
   box-shadow:
     0 2px 4px rgba(0, 0, 0, 0.25),
@@ -2253,17 +2212,352 @@ button:disabled {
   transform: none;
 }
 
+/* ---- application form: step bar, section titles, chips, ranked provinces, consent ---- */
+
+.app-steps {
+  display: flex;
+  margin: 2px 0 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.app-steps li {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--on-dark-2);
+  font-size: 14px;
+}
+
+.app-steps li:last-child {
+  flex: none;
+}
+
+/* the line to the next step fills in once this one is done */
+.app-steps li:not(:last-child)::after {
+  flex: 1;
+  height: 2px;
+  min-width: 14px;
+  margin: 0 12px;
+  content: '';
+  background: #4c4c4c;
+  border-radius: 2px;
+  transition: background-color 0.3s;
+}
+
+.app-steps li.done::after {
+  background: var(--brand);
+}
+
+.app-step-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: 1.5px solid #5b5b5b;
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s;
+}
+
+.app-steps li.on {
+  color: #fff;
+}
+
+.app-step-dot:hover:not([aria-current]) {
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.app-steps li.done .app-step-dot:hover {
+  filter: brightness(1.12);
+}
+
+.app-step-dot[aria-current] {
+  cursor: default;
+}
+
+.app-steps li.on .app-step-dot {
+  border-color: var(--brand);
+  color: var(--brand);
+  box-shadow: 0 0 0 4px rgba(88, 186, 71, 0.16);
+}
+
+.app-steps li.done .app-step-dot {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--ink);
+}
+
+.app-head {
+  margin: 0 0 18px;
+}
+
+.app-head-eyebrow {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--hl);
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.app-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.app-head p {
+  margin: 2px 0 0;
+  color: var(--on-dark-2);
+  font-size: 15px;
+}
+
+.fields.two > .wide {
+  grid-column: 1 / -1;
+}
+
+/* a titled group of fields inside a long step */
+.app-sec {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 -2px;
+  color: var(--hl);
+  font-family: var(--display);
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+.app-sec:first-child {
+  margin-top: 0;
+}
+
+.app-sec::after {
+  flex: 1;
+  height: 1px;
+  content: '';
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* pick-one buttons */
+.opts-field {
+  display: grid;
+  gap: 8px;
+}
+
+.opts-label {
+  color: var(--on-dark-2);
+  font-size: 14px;
+}
+
+.opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opt {
+  min-height: 44px;
+  padding: 0 18px;
+  background: var(--field);
+  color: #fff;
+  border: 1.5px solid var(--edge);
+  border-radius: 8px;
+  font-size: 16px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    transform 0.12s;
+}
+
+.opt:hover:not(.on) {
+  border-color: #a0a0a0;
+}
+
+.opt:active {
+  transform: scale(0.97);
+}
+
+.opt.on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.opts.compact .opt {
+  min-width: 56px;
+  padding: 0 14px;
+  font-family: var(--display);
+  font-size: 15px;
+}
+
+.opts-field.bad .opt:not(.on) {
+  border-color: #ff9a9a;
+}
+
+/* the region the person applies to, and the ranked province picks */
+.app-region {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(88, 186, 71, 0.1);
+  border: 1.5px solid rgba(88, 186, 71, 0.35);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--on-dark-2);
+}
+
+.app-region b {
+  color: #fff;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.app-ranks {
+  display: grid;
+  gap: 12px;
+}
+
+.app-rank {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.app-rank-no {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 58px;
+  color: var(--on-dark-2);
+  font-family: var(--display);
+  font-size: 20px;
+  transition: color 0.2s;
+}
+
+.app-rank-no.on {
+  color: var(--brand);
+}
+
+.app-rank-sel {
+  flex: 1;
+  min-width: 0;
+}
+
+/* the PDPA consent is a card of its own, so it reads as a decision and not as one more field */
+.app-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.app-consent:hover {
+  border-color: #a0a0a0;
+}
+
+.app-consent.on {
+  background: rgba(88, 186, 71, 0.1);
+  border-color: rgba(88, 186, 71, 0.55);
+}
+
+.app-consent.bad {
+  border-color: #ff9a9a;
+}
+
+.app-consent input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.app-consent-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  background: var(--field);
+  color: transparent;
+  border: 1.5px solid #6a6a6a;
+  border-radius: 7px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s;
+}
+
+.app-consent.on .app-consent-box {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--ink);
+}
+
+.app-consent:has(input:focus-visible) .app-consent-box {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+
+.app-consent-text {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.app-consent-text b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 16px;
+}
+
+.app-consent-text span {
+  color: var(--on-dark-2);
+}
+
 /* resume: the whole box is the button */
 .app-drop {
   position: relative;
   display: grid;
   justify-items: center;
   gap: 4px;
-  padding: 22px 16px 16px;
+  padding: 26px 16px 18px;
   text-align: center;
   background: var(--field);
-  border: 1.5px dashed #5b5b5b;
-  border-radius: 12px;
+  border: 1.5px dashed #6a6a6a;
+  border-radius: 10px;
   cursor: pointer;
   transition:
     border-color 0.2s,
@@ -2332,4 +2626,51 @@ button:disabled {
 
 .fields.two .app-hint.wide {
   grid-column: 1 / -1;
+}
+
+/* ---- primary buttons: room above them, and full width on a phone ---- */
+.login .row {
+  margin-top: 24px;
+}
+
+.login .btn-brand,
+.appstep .btn-brand {
+  min-width: 132px;
+  padding: 14px 28px;
+}
+
+@media (max-width: 640px) {
+  .login .row .btn-brand {
+    width: 100%;
+  }
+
+  .appstep .actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .appstep .actions .btn-brand {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .appstep .actions .link-btn {
+    align-self: center;
+  }
+}
+
+/* while the long form is being filled, the character gets out of the way on a phone */
+@media (max-width: 900px) {
+  .hero.filling .hero-side {
+    padding-top: 12px;
+  }
+
+  .hero.filling .ill {
+    max-width: 170px;
+  }
+
+  .hero.filling .hero-main {
+    padding-top: 12px;
+  }
 }

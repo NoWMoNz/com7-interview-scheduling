@@ -3,13 +3,13 @@
 
 import { thaiDate } from './data'
 
-export type Group = 'job' | 'personal' | 'education' | 'experience' | 'resume'
-export const GROUPS: Group[] = ['job', 'personal', 'education', 'experience', 'resume']
+export type Group = 'job' | 'personal' | 'contact' | 'education' | 'resume'
+export const GROUPS: Group[] = ['job', 'personal', 'contact', 'education', 'resume']
 export const GROUP_LABEL: Record<Group, string> = {
   job: 'งานที่สมัคร',
   personal: 'ข้อมูลส่วนตัว',
-  education: 'การศึกษา',
-  experience: 'ประสบการณ์',
+  contact: 'สถานภาพและช่องทางติดต่อ',
+  education: 'การศึกษาที่เรียนอยู่',
   resume: 'เรซูเม่',
 }
 
@@ -17,9 +17,10 @@ export const GENDERS = ['ชาย', 'หญิง', 'ไม่ระบุเ�
 export const MARITAL = ['โสด', 'สมรส', 'หม้าย', 'หย่าร้าง', 'แยกกันอยู่']
 export const MILITARY = ['ผ่านการเกณฑ์ทหารแล้ว', 'ได้รับการยกเว้น', 'ยังไม่ได้เกณฑ์']
 export const EXEMPT = 'ได้รับการยกเว้น'
-export const EDUCATION = ['มัธยมศึกษาตอนต้น', 'มัธยมศึกษาตอนปลาย', 'ปวช.', 'ปวส.', 'ปริญญาตรี', 'สูงกว่าปริญญาตรี']
-
+export const EDUCATION = ['มัธยมศึกษาตอนปลาย', 'ปวช.', 'ปวส.', 'ปริญญาตรี', 'สูงกว่าปริญญาตรี']
+export const YEARS = ['ปี 1', 'ปี 2', 'ปี 3', 'ปี 4']
 export const RESUME_MAX = 5 * 1024 * 1024
+export const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL']
 
 export type Application = {
   email: string
@@ -32,8 +33,6 @@ export type Application = {
   preferredProvince: string
   preferredProvince2: string
   preferredProvince3: string
-  expectedSalary: string
-  availableStartDate: string // yyyy-mm-dd
   // personal
   fullname: string
   nickname: string
@@ -42,6 +41,8 @@ export type Application = {
   age: number | null
   weight: string
   height: string
+  /** t-shirt size */
+  shirtSize: string
   nationalId: string
   nationality: string
   maritalStatus: string
@@ -50,18 +51,12 @@ export type Application = {
   currentAddress: string
   phone: string
   lineId: string
-  // education
+  // education: what they are studying now
   highestEducation: string
   institution: string
-  faculty: string
+  /** year of study, e.g. "ปี 3" */
+  studyYear: string
   major: string
-  // experience
-  workLocation: string
-  workPeriod: string
-  workPosition: string
-  workDescription: string
-  saleExperience: string
-  // resume
   pdpa: boolean
   resume?: { name: string; size: number }
   submittedAt?: number
@@ -84,8 +79,6 @@ export const emptyApplication = (i: Init): Application => ({
   preferredProvince: '',
   preferredProvince2: '',
   preferredProvince3: '',
-  expectedSalary: '',
-  availableStartDate: '',
   fullname: i.name,
   nickname: '',
   gender: '',
@@ -93,6 +86,7 @@ export const emptyApplication = (i: Init): Application => ({
   age: null,
   weight: '',
   height: '',
+  shirtSize: '',
   nationalId: '',
   nationality: '',
   maritalStatus: '',
@@ -103,13 +97,8 @@ export const emptyApplication = (i: Init): Application => ({
   lineId: '',
   highestEducation: '',
   institution: i.university,
-  faculty: '',
+  studyYear: '',
   major: i.major,
-  workLocation: '',
-  workPeriod: '',
-  workPosition: '',
-  workDescription: '',
-  saleExperience: '',
   pdpa: false,
 })
 
@@ -134,34 +123,33 @@ export function validateGroup(group: Group, a: Application, today: Date = new Da
   const need = (keys: (keyof Application)[]) => {
     for (const k of keys) if (typeof a[k] === 'string' && blank(a[k] as string)) e[k] = REQUIRED
   }
-  const range = (k: 'weight' | 'height' | 'expectedSalary' | 'saleExperience', min: number, max: number, msg: string) => {
+  const range = (k: 'weight' | 'height', min: number, max: number, msg: string) => {
     if (e[k]) return
     const n = num(a[k])
     if (!Number.isFinite(n) || n < min || n > max) e[k] = msg
   }
 
   if (group === 'job') {
-    need(['preferredProvince', 'expectedSalary', 'availableStartDate'])
+    need(['preferredProvince'])
     const picked = [a.preferredProvince, a.preferredProvince2, a.preferredProvince3]
     picked.forEach((v, i) => {
       if (i > 0 && v && picked.slice(0, i).includes(v)) e[i === 1 ? 'preferredProvince2' : 'preferredProvince3'] = 'เลือกจังหวัดนี้ไปแล้ว'
     })
-    range('expectedSalary', 0, Infinity, 'เงินเดือนต้องไม่ติดลบ')
-    if (!e.availableStartDate && a.availableStartDate < iso(today)) e.availableStartDate = 'เลือกวันนี้หรือหลังจากนี้'
   }
   if (group === 'personal') {
-    need(['fullname', 'nickname', 'gender', 'birthdate', 'weight', 'height', 'nationalId', 'nationality', 'maritalStatus', 'military', 'currentAddress', 'phone', 'lineId'])
+    need(['fullname', 'nickname', 'gender', 'birthdate', 'weight', 'height', 'shirtSize', 'nationalId', 'nationality'])
     if (!e.birthdate && ageFromBirth(a.birthdate, today) === null) e.birthdate = 'วันเกิดไม่ถูกต้อง'
     range('weight', 20, 300, 'น้ำหนักต้องอยู่ระหว่าง 20–300 กก.')
     range('height', 100, 250, 'ส่วนสูงต้องอยู่ระหว่าง 100–250 ซม.')
     if (!e.nationalId && !/^\d{13}$/.test(a.nationalId.trim())) e.nationalId = 'เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก'
+  }
+  if (group === 'contact') {
+    need(['maritalStatus', 'military', 'currentAddress', 'phone', 'lineId'])
     if (!e.phone && !/^0\d{9}$/.test(a.phone.replace(/[\s-]/g, ''))) e.phone = 'เบอร์โทรต้องเป็นตัวเลข 10 หลัก'
     if (a.military === EXEMPT && blank(a.militaryReason)) e.militaryReason = REQUIRED
   }
-  if (group === 'education') need(['highestEducation', 'institution', 'faculty', 'major'])
-  if (group === 'experience') {
-    need(['workLocation', 'workPeriod', 'workPosition', 'workDescription', 'saleExperience'])
-    range('saleExperience', 0, 80, 'ประสบการณ์ต้องไม่ติดลบ')
+  if (group === 'education') {
+    need(['highestEducation', 'institution', 'studyYear', 'major'])
   }
   if (group === 'resume' && !a.pdpa) e.pdpa = 'กรุณายอมรับ PDPA ก่อนส่ง'
   return e
@@ -183,8 +171,6 @@ export function applicationGroups(a: Application): { title: string; rows: [strin
       rows: [
         ['ภาค', dash(a.positionType)],
         ['จังหวัดที่สะดวกปฏิบัติงาน', dash([a.preferredProvince, a.preferredProvince2, a.preferredProvince3].filter(Boolean).map((v, i) => `${i + 1}. ${v}`).join(' · '))],
-        ['เงินเดือนที่คาดหวัง', a.expectedSalary ? `${Number(a.expectedSalary).toLocaleString('th-TH')} บาท` : '—'],
-        ['เริ่มงานได้', dash(thaiDate(a.availableStartDate))],
       ],
     },
     {
@@ -195,6 +181,7 @@ export function applicationGroups(a: Application): { title: string; rows: [strin
         ['เพศ', dash(a.gender)],
         ['วันเกิด / อายุ', a.birthdate ? `${thaiDate(a.birthdate)}${a.age === null ? '' : ` · ${a.age} ปี`}` : '—'],
         ['น้ำหนัก / ส่วนสูง', `${dash(a.weight)} กก. / ${dash(a.height)} ซม.`],
+        ['ไซส์เสื้อ', dash(a.shirtSize)],
         ['เลขบัตรประชาชน', dash(a.nationalId)],
         ['สัญชาติ', dash(a.nationality)],
         ['สถานภาพ', dash(a.maritalStatus)],
@@ -208,20 +195,10 @@ export function applicationGroups(a: Application): { title: string; rows: [strin
     {
       title: GROUP_LABEL.education,
       rows: [
-        ['ระดับสูงสุด', dash(a.highestEducation)],
+        ['ระดับการศึกษา', dash(a.highestEducation)],
         ['สถาบัน', dash(a.institution)],
-        ['คณะ', dash(a.faculty)],
+        ['ชั้นปี', dash(a.studyYear)],
         ['สาขาวิชา', dash(a.major)],
-      ],
-    },
-    {
-      title: GROUP_LABEL.experience,
-      rows: [
-        ['สถานที่ทำงาน', dash(a.workLocation)],
-        ['ระยะเวลา', dash(a.workPeriod)],
-        ['ตำแหน่ง', dash(a.workPosition)],
-        ['รายละเอียดงาน', dash(a.workDescription)],
-        ['ประสบการณ์ด้านการขาย', a.saleExperience === '' ? '—' : `${a.saleExperience} ปี`],
       ],
     },
   ]
