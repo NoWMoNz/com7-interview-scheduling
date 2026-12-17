@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import type { EventDef } from '../events'
-import { announceEvent, retractAnnouncement, type Account, type InterviewStatus, type Result, type useStore } from '../store'
+import { announceEvent, retractAnnouncement, type Result, type useStore } from '../store'
 import { ResultStep } from '../steps/ResultStep'
 import { Confirm } from './Confirm'
 import { EventSelect } from './EventSelect'
 import type { AdminPage, GoOpts } from './insights'
-import { INTERVIEW_LABEL, RESULT_LABEL, formatStamp } from './labels'
+import { RESULT_LABEL, formatStamp } from './labels'
 import { AdmDateTime } from './Pickers'
 import { Segmented } from './Segmented'
 
@@ -21,14 +21,13 @@ type Props = {
   store: Store
   eventId: string
   onEvent: (id: string) => void
-  onOpen: (email: string) => void
   onGo: (page: AdminPage, opts?: GoOpts) => void
   toast: (t: string) => void
 }
 
 /** what HR has recorded for the people who booked an event */
 function tally(store: Store, evId: string) {
-  const t = { pass: 0, fail: 0, pending: 0, total: 0, undecided: [] as { a: Account; status: InterviewStatus }[] }
+  const t = { pass: 0, fail: 0, pending: 0, total: 0 }
   for (const b of store.bookings) {
     if (b.eventId !== evId) continue
     const a = store.accounts.find((x) => x.email.toLowerCase() === b.email.toLowerCase())
@@ -36,7 +35,6 @@ function tally(store: Store, evId: string) {
     const r: Result = a.result ?? 'pending'
     t[r]++
     t.total++
-    if (r === 'pending') t.undecided.push({ a, status: b.status })
   }
   return t
 }
@@ -48,7 +46,7 @@ const STATE_LABEL: Record<AnnState, string> = { none: 'ยังไม่ปร�
 /** badge colour classes: grey, amber, green */
 const STATE_BADGE: Record<AnnState, string> = { none: 'pending', scheduled: 'keep', live: 'pass' }
 
-export function AnnouncePage({ store, eventId, onEvent, onOpen, onGo, toast }: Props) {
+export function AnnouncePage({ store, eventId, onEvent, onGo, toast }: Props) {
   const reduce = useReducedMotion()
   const [now, setNow] = useState(() => Date.now())
   // a scheduled time can pass while the page is open
@@ -65,9 +63,6 @@ export function AnnouncePage({ store, eventId, onEvent, onOpen, onGo, toast }: P
       <header className="adm-head">
         <div>
           <h1>ประกาศผล</h1>
-          <p className="adm-sub">
-            บันทึกผลของแต่ละคนในหน้าผู้สมัครได้ตามสบาย ผู้สมัครจะเห็นผลก็ต่อเมื่อคุณประกาศผลของอีเวนต์นั้น ทันทีหรือตั้งเวลาไว้ล่วงหน้า
-          </p>
         </div>
         <EventSelect events={store.events} value={ev ? ev.id : 'all'} onChange={onEvent} />
       </header>
@@ -85,11 +80,10 @@ export function AnnouncePage({ store, eventId, onEvent, onOpen, onGo, toast }: P
         <div className="adm-panel">
           <div className="adm-empty">
             <strong>ยังไม่มีอีเวนต์</strong>
-            <span>สร้างอีเวนต์และรับผู้สมัครก่อน แล้วค่อยกลับมาประกาศผลที่นี่</span>
           </div>
         </div>
       ) : ev ? (
-        <EventAnnounce key={ev.id} ev={ev} store={store} now={now} onOpen={onOpen} onGo={onGo} toast={toast} />
+        <EventAnnounce key={ev.id} ev={ev} store={store} now={now} onGo={onGo} toast={toast} />
       ) : (
         <div className="adm-panel">
           <ul className="adm-ann-list">
@@ -138,12 +132,11 @@ type DetailProps = {
   ev: EventDef
   store: Store
   now: number
-  onOpen: (email: string) => void
   onGo: (page: AdminPage, opts?: GoOpts) => void
   toast: (t: string) => void
 }
 
-function EventAnnounce({ ev, store, now, onOpen, onGo, toast }: DetailProps) {
+function EventAnnounce({ ev, store, now, onGo, toast }: DetailProps) {
   const t = tally(store, ev.id)
   const st = stateOf(ev, now)
   const [when, setWhen] = useState('') // datetime-local; empty = announce right away
@@ -177,14 +170,62 @@ function EventAnnounce({ ev, store, now, onOpen, onGo, toast }: DetailProps) {
 
   return (
     <div className="adm-ann-grid">
+      {/* left: where this event stands, who is in it, and when it goes out — one card, read top to bottom */}
       <div className="adm-panel adm-ann-status">
         <div className="adm-ann-state">
           <span className={`adm-badge r-${STATE_BADGE[st]}`}>{STATE_LABEL[st]}</span>
-          <p>
-            {st === 'none' && 'ผู้สมัครยังเห็นแค่หน้ารอสัมภาษณ์ ผลที่บันทึกไว้ยังไม่แสดง'}
+          <span className="adm-ann-total">
+            ผู้จองคิว <b>{t.total}</b> คน
+          </span>
+        </div>
+
+        {st !== 'none' && (
+          <p className="adm-ann-note">
             {st === 'scheduled' && `ผลจะเปิดให้ผู้สมัครเห็นเมื่อ ${formatStamp(ev.announceAt!)}`}
             {st === 'live' && `ผู้สมัครเห็นผลแล้วตั้งแต่ ${formatStamp(ev.announceAt!)} ถ้าแก้ผลหลังจากนี้ ผู้สมัครจะเห็นผลใหม่ทันที`}
           </p>
+        )}
+
+        {/* the whole event in one bar: pass, fail, not yet decided */}
+        <div
+          className={`adm-ann-bar ${t.total === 0 ? 'empty' : ''}`}
+          role="img"
+          aria-label={`ผ่าน ${t.pass} ไม่ผ่าน ${t.fail} ยังไม่ตัดสิน ${t.pending} คน`}
+        >
+          {(['pass', 'fail', 'pending'] as const).map((r) => (
+            <i key={r} className={r} style={{ flexGrow: t[r] }} />
+          ))}
+        </div>
+
+        <div className="adm-ann-tiles">
+          {(
+            [
+              ['pass', t.pass, RESULT_LABEL.pass],
+              ['fail', t.fail, RESULT_LABEL.fail],
+              ['pending', t.pending, 'ยังไม่ตัดสิน'],
+            ] as const
+          ).map(([r, n, name]) => (
+            // each tile opens the candidates of this event with that result, so the count is one click from the names
+            <button
+              key={r}
+              type="button"
+              className={`adm-ann-tile ${r}`}
+              disabled={n === 0}
+              aria-label={`${name} ${n} คน${n > 0 ? ' — ดูรายชื่อ' : ''}`}
+              onClick={() => onGo('candidates', { event: ev.id, preset: { result: r } })}
+            >
+              <span>
+                <i aria-hidden />
+                {name}
+              </span>
+              <b>{n}</b>
+              {n > 0 && (
+                <svg className="adm-ann-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              )}
+            </button>
+          ))}
         </div>
 
         <div className="adm-ann-controls">
@@ -202,6 +243,11 @@ function EventAnnounce({ ev, store, now, onOpen, onGo, toast }: DetailProps) {
               />
             </div>
           )}
+          {err && (
+            <p className="adm-err" role="alert">
+              {err}
+            </p>
+          )}
           {st !== 'live' && (
             <button className="adm-btn primary" onClick={ask} disabled={t.total === 0}>
               {when ? 'ตั้งเวลาประกาศ' : 'ประกาศผลตอนนี้'}
@@ -213,67 +259,12 @@ function EventAnnounce({ ev, store, now, onOpen, onGo, toast }: DetailProps) {
             </button>
           )}
         </div>
-        {err && (
-          <p className="adm-err" role="alert">
-            {err}
-          </p>
-        )}
-        {t.total === 0 && <p className="adm-hint">ยังไม่มีผู้จองคิวอีเวนต์นี้ จึงยังประกาศไม่ได้</p>}
       </div>
-
-      <div className="adm-ann-tiles">
-        {(
-          [
-            ['pass', t.pass, RESULT_LABEL.pass],
-            ['fail', t.fail, RESULT_LABEL.fail],
-            ['pending', t.pending, 'ยังไม่ตัดสิน'],
-          ] as const
-        ).map(([r, n, name]) => (
-          // each tile opens the candidates of this event with that result, so the count is one click from the names
-          <button
-            key={r}
-            type="button"
-            className={`adm-ann-tile ${r}`}
-            disabled={n === 0}
-            aria-label={`${name} ${n} คน${n > 0 ? ' — ดูรายชื่อ' : ''}`}
-            onClick={() => onGo('candidates', { event: ev.id, preset: { result: r } })}
-          >
-            <b>{n}</b>
-            <span>{name}</span>
-            {n > 0 && (
-              <svg className="adm-ann-go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="m9 6 6 6-6 6" />
-              </svg>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {t.pending > 0 && (
-        <div className="adm-ann-warn" role="status">
-          <strong>ยังมี {t.pending} คนที่ไม่ได้ตัดสินผล</strong>
-          <span>ถ้าประกาศตอนนี้ คนที่สัมภาษณ์แล้วจะเห็นว่า “อยู่ระหว่างพิจารณา” ส่วนคนที่ยังไม่ได้สัมภาษณ์หรือไม่เข้าร่วมจะยังอยู่ที่หน้ารอสัมภาษณ์</span>
-          <div className="adm-ann-people">
-            {t.undecided.map(({ a, status }) => (
-              <button key={a.email} onClick={() => onOpen(a.email)}>
-                {a.name}
-                {status !== 'done' && <small> · {INTERVIEW_LABEL[status]}</small>}
-              </button>
-            ))}
-          </div>
-          <div>
-            <button className="adm-ghost" onClick={() => onGo('candidates', { event: ev.id, preset: { result: 'pending' } })}>
-              ไปหน้าผู้สมัคร
-            </button>
-          </div>
-        </div>
-      )}
 
       <section className="adm-panel adm-ann-preview">
         <div className="adm-ann-prev-head">
           <div>
             <h2>ตัวอย่างหน้าที่ผู้สมัครเห็น</h2>
-            <p className="adm-sub">เหตุผลที่บันทึกไว้ในผล “ผ่าน” และ “ไม่ผ่าน” จะไม่แสดงให้ผู้สมัครเห็น</p>
           </div>
           <Segmented
             label="ตัวอย่างผล"

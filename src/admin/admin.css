@@ -88,42 +88,10 @@
   flex-direction: column;
   gap: 28px;
   height: 100vh;
-  padding: 20px 16px 18px;
+  padding: 24px 16px 18px;
   overflow-y: auto;
   background: var(--rail-bg);
   color: var(--rail-ink);
-}
-
-.adm-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  height: 64px;
-  padding: 0 22px;
-  background: #fff;
-  border-radius: 999px;
-  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.55);
-  color: var(--gray);
-  font-family: var(--display);
-  font-size: 18px;
-  text-decoration: none;
-}
-
-.adm-brand img {
-  display: block;
-  width: auto;
-  height: 32px;
-  flex: none;
-}
-
-.adm-brand span {
-  display: flex;
-  align-items: center;
-  height: 28px;
-  padding-left: 14px;
-  line-height: 1;
-  border-left: 1.5px solid #dcdde0;
 }
 
 .adm-nav {
@@ -3118,11 +3086,13 @@
 .viz-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: start;
+  align-items: stretch; /* cards that share a row are one height; no card ends short of its neighbour */
   gap: 20px;
 }
 
 .viz-card {
+  display: flex;
+  flex-direction: column;
   grid-column: span 6;
   min-width: 0;
   margin: 0;
@@ -3139,7 +3109,7 @@
 .viz-stack {
   display: grid;
   grid-column: span 4;
-  align-content: start;
+  grid-auto-rows: 1fr; /* the stacked cards split the height of the wide card beside them */
   gap: 20px;
   min-width: 0;
 }
@@ -3148,12 +3118,28 @@
   grid-column: auto;
 }
 
+/* the body of a card takes the room left under its title; short bodies sit in the middle of it */
+.viz-card > .viz-rel,
+.viz-card > .viz-table-wrap {
+  flex: 1;
+}
+
+.viz-card > .viz-rel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.viz-card > .viz-rel > .meters {
+  gap: 26px;
+}
+
 .viz-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .viz-title {
@@ -3468,12 +3454,29 @@
   list-style: none;
 }
 
+/* an event is a name and its count over a full-width bar */
 .meters li {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  font-size: 14px;
+  grid-template-areas:
+    'name fig'
+    'track track';
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px 14px;
+  font-size: 15px;
+}
+
+.meters .meter-name {
+  grid-area: name;
+}
+
+.meters .meter-track {
+  grid-area: track;
+  height: 14px;
+}
+
+.meters .meter-fig {
+  grid-area: fig;
 }
 
 .meter-name {
@@ -3724,14 +3727,6 @@ button.ranked-name.link:hover {
     padding: 14px 18px;
   }
 
-  .adm-brand {
-    height: 52px;
-  }
-
-  .adm-brand {
-    order: 0;
-  }
-
   .adm-back {
     order: 1;
     margin-left: auto;
@@ -3910,9 +3905,18 @@ button.ranked-name.link:hover {
 
 /* ---------- announce results ---------- */
 
+/* an event's page: its status and controls on the left, what the applicant will see on the right */
 .adm-ann-grid {
   display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: start;
   gap: 20px;
+}
+
+@media (max-width: 1180px) {
+  .adm-ann-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .adm-ann-list {
@@ -3998,61 +4002,88 @@ button.ranked-name.link:hover {
 }
 
 .adm-ann-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px 32px;
-  padding: 24px 28px;
+  display: grid;
+  gap: 22px;
+  padding: 26px 28px 28px;
 }
 
 .adm-ann-state {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-  max-width: 52ch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 
-.adm-ann-state p {
-  margin: 0;
+.adm-ann-total {
+  color: var(--a-ink-2);
+  font-size: 15px;
+}
+
+.adm-ann-total b {
+  margin: 0 2px;
+  color: var(--a-ink);
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 22px;
+}
+
+.adm-ann-note {
+  margin: -8px 0 0;
   color: var(--a-ink-2);
 }
 
-.adm-ann-controls {
+/* the whole event in one bar */
+.adm-ann-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
+  gap: 3px;
+  height: 14px;
+  margin-bottom: -6px;
+  overflow: hidden;
+  background: var(--soft-2);
+  border-radius: 999px;
 }
 
-.adm-ann-status .adm-err,
-.adm-ann-status .adm-hint {
-  flex-basis: 100%;
-  margin: 0;
+.adm-ann-bar i {
+  min-width: 0;
+  border-radius: 999px;
 }
 
+.adm-ann-bar .pass {
+  background: #3e9a31;
+}
+
+.adm-ann-bar .fail {
+  background: #c93c30;
+}
+
+.adm-ann-bar .pending {
+  background: #b9c4bc;
+}
+
+/* three counts, each one a way to the names behind it */
 .adm-ann-tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .adm-ann-tile {
   position: relative;
-  display: block;
+  display: grid;
+  gap: 2px;
   width: 100%;
-  padding: 18px 22px;
-  background: #fff;
+  padding: 14px 16px 14px;
+  background: var(--soft);
   border: 0;
-  border-radius: 20px;
-  box-shadow: var(--shadow);
+  border-radius: 16px;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition:
-    transform 0.2s var(--ease),
-    box-shadow 0.2s;
+    background-color 0.2s,
+    transform 0.2s var(--ease);
 }
 
 .adm-ann-tile:disabled {
@@ -4060,21 +4091,64 @@ button.ranked-name.link:hover {
 }
 
 .adm-ann-tile:hover:not(:disabled) {
+  background: var(--soft-2);
   transform: translateY(-2px);
-  box-shadow: 0 2px 4px rgba(20, 39, 29, 0.06), 0 14px 28px -12px rgba(20, 39, 29, 0.28);
 }
 
 .adm-ann-tile:active:not(:disabled) {
   transform: translateY(0);
 }
 
+.adm-ann-tile b {
+  order: 2;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 34px;
+  line-height: 1.15;
+}
+
+/* the colour dot ties a count to its part of the bar */
+.adm-ann-tile span {
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--a-ink-2);
+  font-size: 14px;
+}
+
+.adm-ann-tile span i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.adm-ann-tile.pass span i {
+  background: #3e9a31;
+}
+
+.adm-ann-tile.fail span i {
+  background: #c93c30;
+}
+
+.adm-ann-tile.pending span i {
+  background: #b9c4bc;
+}
+
+.adm-ann-tile.pass b {
+  color: var(--ok-ink);
+}
+
+.adm-ann-tile.fail b {
+  color: var(--bad-ink);
+}
+
 /* a chevron says the tile goes somewhere; it nudges forward on hover */
 .adm-ann-go {
   position: absolute;
-  top: 50%;
-  right: 18px;
+  right: 12px;
+  bottom: 16px;
   color: var(--a-ink-3);
-  transform: translateY(-50%);
   transition:
     transform 0.2s var(--ease),
     color 0.2s;
@@ -4082,7 +4156,7 @@ button.ranked-name.link:hover {
 
 .adm-ann-tile:hover .adm-ann-go {
   color: var(--track-ink);
-  transform: translate(3px, -50%);
+  transform: translateX(3px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4092,59 +4166,21 @@ button.ranked-name.link:hover {
   }
 }
 
-.adm-ann-tile b {
-  display: block;
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 34px;
-  line-height: 1.15;
-}
-
-.adm-ann-tile span {
-  color: var(--a-ink-2);
-  font-size: 14px;
-}
-
-.adm-ann-tile.pass b {
-  color: var(--ok-ink);
-}
-
-.adm-ann-tile.keep b {
-  color: var(--warn-ink);
-}
-
-.adm-ann-tile.fail b {
-  color: var(--bad-ink);
-}
-
-.adm-ann-warn {
+/* when it goes out: the picker over the button, the button as wide as the card */
+.adm-ann-controls {
   display: grid;
-  justify-items: start;
-  gap: 10px;
-  padding: 20px 26px;
-  background: var(--warn-bg);
-  border-radius: 20px;
-  color: var(--warn-ink);
+  gap: 12px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
 }
 
-.adm-ann-people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.adm-ann-controls .adm-btn {
+  justify-content: center;
+  width: 100%;
 }
 
-.adm-ann-people button {
-  height: 34px;
-  padding: 0 14px;
-  background: #fff;
-  border: 1px solid var(--line-2);
-  border-radius: 999px;
-  color: var(--a-ink);
-  font-size: 14px;
-}
-
-.adm-ann-people button:hover {
-  background: var(--soft);
+.adm-ann-controls .adm-err {
+  margin: 0;
 }
 
 .adm-ann-preview {

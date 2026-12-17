@@ -70,7 +70,6 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
       <header className="adm-head">
         <div>
           <h1>ผู้สมัคร</h1>
-          <p className="adm-sub">ทุกคนที่สมัครสมาชิกหรือจองคิวแล้ว · กดที่ชื่อเพื่อดูข้อมูลและบันทึกผลพิจารณา</p>
         </div>
         <button className="adm-btn" onClick={exportShown} disabled={shown.length === 0}>
           <IcDownload width={18} height={18} />
@@ -110,7 +109,6 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
         {shown.length === 0 ? (
           <div className="adm-empty">
             <strong>ไม่พบผู้สมัคร</strong>
-            <span>ลองเปลี่ยนคำค้นหาหรือตัวกรอง</span>
           </div>
         ) : (
           <table className="adm-table adm-cands">

@@ -89,7 +89,7 @@ export const STAFF_SLIDES: StaffSlide[] = [
   {
     step: 3,
     title: 'ดู',
-    hl: 'คิวสัมภาษณ์',
+    hl: 'ตารางสัมภาษณ์',
     lead: 'เลือกวันจากปฏิทิน คิวของวันนั้นจะเรียงตามเวลา',
     shot: 's03-queue',
     crop: FULL,

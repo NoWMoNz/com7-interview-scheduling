@@ -88,8 +88,7 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
     <section className="adm-page">
       <header className="adm-head">
         <div>
-          <h1>คิวสัมภาษณ์</h1>
-          <p className="adm-sub">สัมภาษณ์ออนไลน์ผ่าน Google Meet เลือกวันจากปฏิทิน ตัวเลขใต้วันคือจำนวนคิว</p>
+          <h1>ตารางสัมภาษณ์</h1>
         </div>
       </header>
 
@@ -157,7 +156,6 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
             {rows.length === 0 ? (
               <div className="adm-empty">
                 <strong>{ofDay.length === 0 ? 'ยังไม่มีคิวสัมภาษณ์ในวันนี้' : 'ไม่พบคิวที่ตรงกับการค้นหา'}</strong>
-                <span>{ofDay.length === 0 ? 'เลือกวันที่มีตัวเลขในปฏิทินเพื่อดูคิว' : 'ลองเปลี่ยนคำค้นหาหรือตัวกรอง'}</span>
               </div>
             ) : (
               <ol className="adm-queue" key={key}>

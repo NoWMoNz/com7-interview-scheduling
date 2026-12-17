@@ -79,8 +79,7 @@ export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props)
     <section className="adm-page">
       <header className="adm-head">
         <div>
-          <h1>แนบลิงก์สัมภาษณ์</h1>
-          <p className="adm-sub">ทุกคนมีห้อง Google Meet อัตโนมัติ แนบลิงก์ใหม่เมื่ออยากใช้ห้องอื่น ผู้สมัครเห็นลิงก์ล่าสุดทันที</p>
+          <h1>ลิงก์สัมภาษณ์</h1>
         </div>
       </header>
 
@@ -150,7 +149,6 @@ export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props)
             {rows.length === 0 ? (
               <div className="adm-empty">
                 <strong>ยังไม่มีคิวสัมภาษณ์ในวันนี้</strong>
-                <span>เลือกวันที่มีตัวเลขในปฏิทินเพื่อดูคิว</span>
               </div>
             ) : (
               <>

@@ -73,7 +73,6 @@ export function HowToPage({ onDone, onStep }: Props) {
       <header className="adm-head">
         <div>
           <h1>วิธีใช้งาน</h1>
-          <p className="adm-sub">งานของผู้สัมภาษณ์ทีละขั้น ตั้งแต่เข้าระบบจนบันทึกผล กดลูกศรซ้ายขวาบนคีย์บอร์ดเพื่อเปลี่ยนขั้นได้</p>
         </div>
       </header>
 
@@ -176,7 +175,7 @@ export function HowToPage({ onDone, onStep }: Props) {
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.16 }}
                 >
-                  {last ? 'ไปที่คิวสัมภาษณ์' : 'ถัดไป'}
+                  {last ? 'ไปที่ตารางสัมภาษณ์' : 'ถัดไป'}
                 </motion.span>
               </AnimatePresence>
             </motion.button>

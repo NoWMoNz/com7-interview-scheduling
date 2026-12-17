@@ -27,14 +27,14 @@ type Item = { id: Page; label: string; roles: Role[]; icon: ComponentType<SVGPro
 
 // grouped the way HR works: overview, the interview day, then set-up
 const GROUPS: { label: string; items: Item[] }[] = [
-  { label: 'ภาพรวม', items: [{ id: 'dashboard', label: 'แดชบอร์ด', roles: ['admin'], icon: IcDashboard }] },
+  { label: '', items: [{ id: 'dashboard', label: 'แดชบอร์ด', roles: ['admin'], icon: IcDashboard }] },
   {
     label: 'สัมภาษณ์',
     items: [
-      { id: 'queue', label: 'คิวสัมภาษณ์', roles: ['admin', 'manager'], icon: IcQueue },
+      { id: 'queue', label: 'ตารางสัมภาษณ์', roles: ['admin', 'manager'], icon: IcQueue },
       { id: 'candidates', label: 'ผู้สมัคร', roles: ['admin', 'manager'], icon: IcPeople },
       { id: 'announce', label: 'ประกาศผล', roles: ['admin'], icon: IcMegaphone },
-      { id: 'links', label: 'แนบลิงก์สัมภาษณ์', roles: ['admin'], icon: IcLink },
+      { id: 'links', label: 'ลิงก์สัมภาษณ์', roles: ['admin'], icon: IcLink },
     ],
   },
   {
@@ -142,15 +142,10 @@ export function AdminApp() {
   return (
     <div className="adm adm-shell">
       <aside className="adm-side">
-        <a className="adm-brand" href="#/admin" aria-label="Comm7 HR — กลับหน้าแรกของระบบ">
-          <img src="/comm7-logo.png" alt="Comm7" width={450} height={159} />
-          <span>HR</span>
-        </a>
-
         <nav className="adm-nav" aria-label="เมนูแอดมิน">
           {groups.map((g) => (
-            <div className="adm-nav-group" key={g.label}>
-              <p className="adm-nav-label">{g.label}</p>
+            <div className="adm-nav-group" key={g.items[0].id}>
+              {g.label && <p className="adm-nav-label">{g.label}</p>}
               {g.items.map((n) => (
                 <button
                   key={n.id}
@@ -234,7 +229,7 @@ export function AdminApp() {
               />
             )}
             {current === 'announce' && (
-              <AnnouncePage store={store} eventId={eventId} onEvent={setPickedEvent} onOpen={setOpen} onGo={goTo} toast={toast} />
+              <AnnouncePage store={store} eventId={eventId} onEvent={setPickedEvent} onGo={goTo} toast={toast} />
             )}
             {current === 'events' && <EventsPage store={store} toast={toast} spot={spot} editor={me.name} />}
             {current === 'links' && (

@@ -89,7 +89,7 @@ export function buildInsights(store: Store, role: Role, nowMs: number): Insight[
       title: live.length === 1 ? `กำลังสัมภาษณ์ ${who(b.email)} (${code(b.queue)})` : `กำลังสัมภาษณ์อยู่ ${live.length} คน`,
       detail: `${b.time}–${b.end} น. · ${eventName(b.eventId) ?? ''}`.replace(/ · $/, ''),
       page: 'queue',
-      cta: 'ไปที่คิวสัมภาษณ์',
+      cta: 'ไปที่ตารางสัมภาษณ์',
       day,
       spot: { text: 'คิวที่กำลังสัมภาษณ์อยู่ตอนนี้', emails: emailsOf(live) },
     })

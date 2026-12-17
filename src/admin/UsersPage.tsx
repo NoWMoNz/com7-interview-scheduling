@@ -48,7 +48,6 @@ export function UsersPage({ store, me, toast }: Props) {
       <header className="adm-head">
         <div>
           <h1>จัดการผู้ใช้</h1>
-          <p className="adm-sub">แอดมิน HR เห็นทุกเมนู · ผู้สัมภาษณ์เห็นเฉพาะคิวสัมภาษณ์และผู้สมัคร</p>
         </div>
         <button className="adm-btn primary" onClick={() => setEditing({ mode: 'add' })}>
           <IcPlus width={18} height={18} />
@@ -76,7 +75,6 @@ export function UsersPage({ store, me, toast }: Props) {
         {shown.length === 0 ? (
           <div className="adm-empty">
             <strong>ยังไม่มีผู้ใช้ในกลุ่มนี้</strong>
-            <span>กด “เพิ่มผู้ใช้” เพื่อสร้างบัญชีใหม่</span>
           </div>
         ) : (
           <table className="adm-table adm-users">

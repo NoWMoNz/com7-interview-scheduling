@@ -32,9 +32,6 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
     const people = all ? store.accounts : store.accounts.filter((a) => booked.has(a.email.toLowerCase()))
     const events = all ? store.events : store.events.filter((e) => e.id === eventId)
 
-    const weekAgo = addDays(today(), -7).getTime()
-    const fresh = people.filter((a) => (a.createdAt ?? 0) >= weekAgo).length
-
     const status = { waiting: 0, done: 0, noshow: 0 }
     bookings.forEach((b) => status[b.status]++)
     const result = { pending: 0, pass: 0, fail: 0 }
@@ -77,7 +74,7 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
     const rest = ranked.slice(TOP_UNIVERSITIES).reduce((n, [, v]) => n + v, 0)
     if (rest > 0) top.push({ key: '__other', name: `อื่น ๆ (${ranked.length - TOP_UNIVERSITIES} แห่ง)`, value: rest })
 
-    return { all, bookings, people, events, fresh, status, result, load, seats, top, seatTotal: seats.reduce((n, s) => n + s.of, 0) }
+    return { all, bookings, people, events, status, result, load, seats, top, seatTotal: seats.reduce((n, s) => n + s.of, 0) }
   }, [store, eventId])
 
   const statusParts: Part[] = [
@@ -92,7 +89,6 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
   ]
 
   const decided = d.result.pass + d.result.fail
-  const loadTotal = d.load.reduce((n, c) => n + c.value, 0)
 
   // ---- drill-down: each mark opens the page (and day / filter) that holds the people behind it ----
   /** the day that best shows people in this interview status: the next one for "waiting", the latest for the rest */
@@ -121,7 +117,6 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
       key: 'people',
       label: d.all ? 'ผู้สมัครทั้งหมด' : 'ผู้สมัครในอีเวนต์นี้',
       value: d.people.length,
-      note: d.fresh > 0 ? `ใหม่ ${d.fresh} คนใน 7 วันล่าสุด` : 'ไม่มีผู้สมัครใหม่ใน 7 วันล่าสุด',
     },
     {
       key: 'booked',
@@ -151,7 +146,6 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
       <header className="adm-head">
         <div>
           <h1>แดชบอร์ด</h1>
-          <p className="adm-sub">ภาพรวมการรับสมัครฝึกงาน กดที่สถานี แท่งกราฟ หรือแถบ เพื่อไปดูรายชื่อที่อยู่เบื้องหลังตัวเลข</p>
         </div>
         {/* one filter, scoping everything below */}
         <EventSelect events={store.events} value={eventId} onChange={onEvent} />
@@ -165,7 +159,6 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
         <ChartCard
           className="wide"
           title="คิวสัมภาษณ์ในอีก 2 สัปดาห์"
-          sub={`วันนี้และวันทำการถัดไป ${UPCOMING_DAYS - 1} วัน · รวม ${loadTotal} คิว · กดแท่งเพื่อดูคิวของวันนั้น`}
           table={{ head: ['วัน', 'จำนวนคิว'], rows: d.load.map((c) => [c.tip, c.value]) }}
         >
           <ColumnChart data={d.load} unit="คิว" height={250} onPick={(key) => onGo('queue', { day: parseKey(key) })} />
@@ -174,7 +167,6 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
         <div className="viz-stack">
           <ChartCard
             title="สถานะการสัมภาษณ์"
-            sub={`จาก ${d.bookings.length} คิวที่จอง`}
             table={{ head: ['สถานะ', 'จำนวน'], rows: statusParts.map((p) => [p.name, p.value]) }}
           >
             <SegmentedBar parts={statusParts} unit="คิว" onPick={pickStatus} />
@@ -182,7 +174,6 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
 
           <ChartCard
             title="ผลพิจารณา"
-            sub={`จาก ${d.people.length} คน`}
             table={{ head: ['ผล', 'จำนวน'], rows: resultParts.map((p) => [p.name, p.value]) }}
           >
             <SegmentedBar parts={resultParts} unit="คน" onPick={pickResult} />
@@ -191,8 +182,7 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
 
         <ChartCard
           className="half"
-          title="ที่นั่งที่ถูกจองในแต่ละอีเวนต์"
-          sub="คิวที่จอง เทียบกับที่นั่งทั้งหมดที่ระบบสร้างจากตารางของอีเวนต์"
+          title="การจองที่นั่งแต่ละอีเวนต์"
           table={{ head: ['อีเวนต์', 'จองแล้ว', 'ที่นั่งทั้งหมด'], rows: d.seats.map((s) => [s.name + (s.tag ? ` (${s.tag})` : ''), s.value, s.of]) }}
         >
           <MeterList rows={d.seats} unit="ที่นั่ง" onPick={(id) => onGo('candidates', { event: id })} />
@@ -201,7 +191,6 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
         <ChartCard
           className="half"
           title="มหาวิทยาลัยของผู้สมัคร"
-          sub={`${TOP_UNIVERSITIES} อันดับแรก`}
           table={{ head: ['มหาวิทยาลัย', 'จำนวนผู้สมัคร'], rows: d.top.map((r) => [r.name, r.value]) }}
         >
           <RankedBars rows={d.top} unit="คน" onPick={(name) => onGo('candidates', { preset: { q: name } })} />

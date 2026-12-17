@@ -35,7 +35,6 @@ export function EventsPage({ store, toast, spot = null, editor }: Props) {
       <header className="adm-head">
         <div>
           <h1>อีเวนต์</h1>
-          <p className="adm-sub">หนึ่งอีเวนต์คือหนึ่งภาค ระบบสร้างคิวสัมภาษณ์ให้เองตามวันและเวลาที่ตั้งไว้</p>
         </div>
         <button className="adm-btn primary" onClick={() => setEditing({ mode: 'add' })}>
           <IcPlus width={18} height={18} />
@@ -47,7 +46,6 @@ export function EventsPage({ store, toast, spot = null, editor }: Props) {
         <div className="adm-panel">
           <div className="adm-empty">
             <strong>ยังไม่มีอีเวนต์</strong>
-            <span>กด “สร้างอีเวนต์” เพื่อเปิดรับสัมภาษณ์ผู้สมัครกลุ่มแรก</span>
           </div>
         </div>
       ) : (
