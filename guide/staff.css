@@ -1,0 +1,234 @@
+/* the ต้นสังกัด guide cards (1920×1080, landscape); built on guide.css */
+
+.s-page {
+  padding: 40px 64px 0;
+}
+
+.s-page::before {
+  right: -160px;
+  top: -260px;
+  width: 640px;
+  height: 640px;
+}
+
+/* ---------- a step: text on the left, the browser on the right ---------- */
+
+.s-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 56px;
+  height: calc(1080px - 40px - 56px - 64px - 28px);
+  margin-top: 28px;
+}
+
+.s-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.s-page .g-title {
+  margin-top: 6px;
+}
+
+.s-page .g-title h1 {
+  margin-top: 16px;
+  font-size: 58px;
+}
+
+.s-page .g-title p {
+  font-size: 26px;
+}
+
+.s-page .g-tips {
+  gap: 22px;
+  margin-top: 34px;
+}
+
+.s-page .g-tips li {
+  grid-template-columns: 42px 1fr;
+  gap: 14px;
+}
+
+.s-page .g-tips .g-n {
+  width: 42px;
+  height: 42px;
+  font-size: 21px;
+}
+
+.s-page .g-tips b {
+  font-size: 25px;
+}
+
+.s-page .g-tips span:not(.g-n) {
+  font-size: 20px;
+}
+
+.s-ill {
+  width: 260px;
+  margin-top: auto;
+  margin-bottom: 6px;
+}
+
+.s-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1120px;
+}
+
+.s-browser {
+  overflow: hidden;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+
+.s-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  background: #ececef;
+}
+
+.s-bar i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #cfcfd6;
+}
+
+.s-bar i:first-child {
+  background: #ff6159;
+}
+
+.s-bar i:nth-child(2) {
+  background: #ffbd2e;
+}
+
+.s-bar i:nth-child(3) {
+  background: #28c941;
+}
+
+.s-url {
+  flex: 1;
+  max-width: 520px;
+  margin-left: 14px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: #fff;
+  color: #5c5c68;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.s-screen {
+  position: relative;
+  overflow: hidden;
+}
+
+.s-screen > img {
+  display: block;
+  transform-origin: 0 0;
+}
+
+.s-page .g-tag {
+  font-size: 18px;
+}
+
+/* sits inside the ring, on its right: for a field with room to spare */
+.g-tag.inside {
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+}
+
+.g-tag.above-left {
+  bottom: calc(100% + 10px);
+  right: 0;
+}
+
+/* ---------- cover ---------- */
+
+.s-cover-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 520px;
+  gap: 60px;
+  margin-top: 56px;
+}
+
+.s-cover-body h1 {
+  margin: 20px 0 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 84px;
+  line-height: 1.22;
+  letter-spacing: -0.5px;
+}
+
+.s-cover-text p {
+  margin: 16px 0 0;
+  color: #5c5c68;
+  font-size: 30px;
+}
+
+.s-cover-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.s-cover-steps li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: 20px;
+  background: var(--card);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 26px;
+}
+
+.s-cover-side {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.s-cover-ill {
+  width: 420px;
+  justify-self: center;
+}
+
+.s-cover-body .g-cover-url {
+  margin-top: 0;
+  padding: 22px;
+}
+
+.s-cover-body .g-cover-url strong {
+  font-size: 32px;
+}
+
+.s-cover-body .g-cover-url em {
+  font-style: normal;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 30px;
+  color: var(--ink);
+}
+
+.g-tag.below-right {
+  top: calc(100% + 10px);
+  right: 0;
+}

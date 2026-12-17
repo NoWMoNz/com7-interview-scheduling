@@ -31,3 +31,8 @@ dist-ssr
 
 # design tool cache
 .impeccable/hook.cache.json
+
+# the usage guides: screenshots and the PNG cards are made again by guide/*.mjs
+guide/shots/
+guide/shots-staff/
+guide/out/

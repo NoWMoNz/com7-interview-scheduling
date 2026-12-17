@@ -5,7 +5,7 @@ import { dateKey, formatShort, interviewDateTime, startOfDay } from '../data'
 import { fromIso, sizeOf } from '../events'
 import { firstName, parseKey, type InterviewStatus, type Result, type Role, type useStore } from '../store'
 
-export type AdminPage = 'dashboard' | 'queue' | 'candidates' | 'announce' | 'events' | 'links' | 'users'
+export type AdminPage = 'dashboard' | 'queue' | 'candidates' | 'announce' | 'events' | 'links' | 'users' | 'howto'
 
 /** filters a page opens with when another page sends the person there (the dashboard's drill-down) */
 export type Preset = { status?: InterviewStatus; result?: Result; q?: string }

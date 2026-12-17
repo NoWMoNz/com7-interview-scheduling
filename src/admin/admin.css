@@ -4568,3 +4568,336 @@ button.ranked-name.link:hover {
   min-width: 0;
   max-width: none;
 }
+
+/* ------------------------------------------------------------ วิธีใช้งาน (HowToPage.tsx) */
+/* text on the left, a browser window on the right that zooms in to the part each step is about */
+
+.adm-howto-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.adm-howto-step {
+  display: inline-grid;
+  overflow: hidden;
+  padding: 5px 18px;
+  border-radius: 999px;
+  background: var(--rail-bg);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.adm-howto-step > span {
+  grid-area: 1 / 1;
+}
+
+.adm-howto-dots {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-howto-dots button {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.adm-howto-dots button::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: var(--track-dash);
+  transition: background-color 0.25s;
+}
+
+.adm-howto-dots button.done::before {
+  background: #9edb8b;
+}
+
+.adm-howto-dots button:hover::before {
+  background: var(--node-off);
+}
+
+.adm-howto-dot-on {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--track);
+  box-shadow: 0 0 0 4px rgba(88, 186, 71, 0.22);
+}
+
+.adm-howto-count {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--a-ink-2);
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 14px;
+  box-shadow: var(--shadow);
+}
+
+.adm-howto-body {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 40px;
+  align-items: stretch;
+}
+
+.adm-howto-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.adm-howto-text h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.3;
+}
+
+/* the key words get the brush of the PNG cards: a soft green band under the text */
+.adm-howto-hl {
+  padding: 0 4px;
+  background: linear-gradient(transparent 52%, #bfe6b4 52%, #bfe6b4 92%, transparent 92%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.adm-howto-lead {
+  margin: 8px 0 0;
+  color: var(--a-ink-2);
+  font-size: 16px;
+}
+
+.adm-howto-tips {
+  display: grid;
+  gap: 20px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-howto-tips li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.adm-howto-n {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--track);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.adm-howto-tips b {
+  display: block;
+  padding-top: 3px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.adm-howto-tips li span:not(.adm-howto-n) {
+  display: block;
+  margin-top: 2px;
+  color: var(--a-ink-2);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.adm-howto-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 28px;
+}
+
+.adm-howto-win {
+  overflow: hidden;
+  align-self: start;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+  user-select: none;
+}
+
+.adm-howto-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  background: #e8ece9;
+}
+
+.adm-howto-bar i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff6159;
+}
+
+.adm-howto-bar i:nth-child(2) {
+  background: #ffbd2e;
+}
+
+.adm-howto-bar i:nth-child(3) {
+  background: #28c941;
+}
+
+.adm-howto-bar span {
+  overflow: hidden;
+  max-width: 360px;
+  margin-left: 12px;
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--a-ink-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.adm-howto-screen {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: var(--ground);
+}
+
+.adm-howto-screen > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.adm-howto-ring {
+  position: absolute;
+  z-index: 2;
+  border: 3px solid #2e8f2a;
+  border-radius: 12px;
+  box-shadow: 0 0 0 5px rgba(46, 143, 42, 0.25);
+  pointer-events: none;
+}
+
+.adm-howto-tag {
+  position: absolute;
+  padding: 4px 11px;
+  border-radius: 9px;
+  background: #2e8f2a;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.18);
+}
+
+.adm-howto-tag.below,
+.adm-howto-tag.above {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.adm-howto-tag.below,
+.adm-howto-tag.below-left,
+.adm-howto-tag.below-right {
+  top: calc(100% + 7px);
+}
+
+.adm-howto-tag.above,
+.adm-howto-tag.above-left {
+  bottom: calc(100% + 7px);
+}
+
+.adm-howto-tag.below-left,
+.adm-howto-tag.above-left {
+  left: 0;
+}
+
+.adm-howto-tag.below-right {
+  right: 0;
+}
+
+.adm-howto-tag.left,
+.adm-howto-tag.right,
+.adm-howto-tag.inside {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.adm-howto-tag.left {
+  right: calc(100% + 8px);
+}
+
+.adm-howto-tag.right {
+  left: calc(100% + 8px);
+}
+
+.adm-howto-tag.inside {
+  right: 10px;
+}
+
+@media (max-width: 1100px) {
+  .adm-howto-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .adm-howto-win {
+    order: -1;
+  }
+
+  .adm-howto-text {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .adm-howto-count {
+    display: none;
+  }
+
+  .adm-howto-tag {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+}
+
+/* the key words stay on one line: the title wraps before them, not inside a word */
+.adm-howto-hl {
+  white-space: nowrap;
+}

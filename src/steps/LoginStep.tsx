@@ -11,11 +11,13 @@ type Props = {
   /** lets the page react (the character greets differently on the register form) */
   onModeChange?: (mode: 'login' | 'register') => void
   onMood?: (s: Stage | null) => void
+  /** opens the how-to guide */
+  onHowTo?: () => void
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export function LoginStep({ onSuccess, onFail, onModeChange, onMood }: Props) {
+export function LoginStep({ onSuccess, onFail, onModeChange, onMood, onHowTo }: Props) {
   const [mode, setModeState] = useState<'login' | 'register'>('login')
   const setMode = (m: 'login' | 'register') => {
     setModeState(m)
@@ -32,7 +34,7 @@ export function LoginStep({ onSuccess, onFail, onModeChange, onMood }: Props) {
         transition={{ duration: 0.18 }}
       >
         {mode === 'login' ? (
-          <LoginForm onSuccess={(u) => onSuccess(u, 'login')} onFail={onFail} onSwitch={() => setMode('register')} />
+          <LoginForm onSuccess={(u) => onSuccess(u, 'login')} onFail={onFail} onSwitch={() => setMode('register')} onHowTo={onHowTo} />
         ) : (
           <RegisterForm onSuccess={(u) => onSuccess(u, 'register')} onFail={onFail} onMood={onMood} onSwitch={() => setMode('login')} />
         )}
@@ -45,10 +47,12 @@ function LoginForm({
   onSuccess,
   onFail,
   onSwitch,
+  onHowTo,
 }: {
   onSuccess: (user: { name: string; email: string }) => void
   onFail?: () => void
   onSwitch: () => void
+  onHowTo?: () => void
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -196,6 +200,14 @@ function LoginForm({
           สมัครสมาชิก
         </button>
       </p>
+      {onHowTo && (
+        <p className="switch-line howto-link">
+          ใช้ครั้งแรก?{' '}
+          <button type="button" className="link-btn" onClick={onHowTo} disabled={busy}>
+            ดูวิธีใช้งานทีละขั้น
+          </button>
+        </p>
+      )}
     </motion.form>
   )
 }

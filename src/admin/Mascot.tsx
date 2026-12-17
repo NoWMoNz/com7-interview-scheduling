@@ -52,13 +52,17 @@ function load(): Saved {
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
 
+/** a line she keeps saying while a page wants her to (the how-to page, one per step) */
+export type Coach = { id: string; text: string; face?: 'happy' | 'alert'; wave?: boolean }
+
 type Props = {
   store: ReturnType<typeof useStore>
   role: Role
   onGo: (page: AdminPage, opts?: GoOpts) => void
+  coach?: Coach | null
 }
 
-export function Mascot({ store, role, onGo }: Props) {
+export function Mascot({ store, role, onGo, coach = null }: Props) {
   const [initial] = useState(load)
   const saved = useRef(initial)
   const x = useMotionValue(initial.x)
@@ -93,7 +97,20 @@ export function Mascot({ store, role, onGo }: Props) {
   const attention = items.filter((i) => i.weight >= ATTENTION).length
   const urgent = top.weight >= URGENT
 
-  const mood: Mood = lifted ? 'lifted' : giggling ? 'giggle' : happy ? 'happy' : sleepy ? 'sleepy' : urgent ? 'alert' : 'idle'
+  // while she coaches she stays awake and wears the step's face
+  const mood: Mood = lifted
+    ? 'lifted'
+    : giggling
+      ? 'giggle'
+      : happy
+        ? 'happy'
+        : coach
+          ? (coach.face ?? 'idle')
+          : sleepy
+            ? 'sleepy'
+            : urgent
+              ? 'alert'
+              : 'idle'
   const f = FACES[mood]
 
   const wake = useCallback(() => {
@@ -169,6 +186,35 @@ export function Mascot({ store, role, onGo }: Props) {
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [x, y])
+
+  // a new step to coach: a little hop (a wave when the step is about her), eyes up towards the page,
+  // and the bubble opens towards the middle of the screen
+  const coachId = coach?.id
+  const coachWave = !!coach?.wave
+  const aim = useCallback(() => {
+    const r = rootRef.current?.getBoundingClientRect()
+    if (!r) return
+    const h = r.left + r.width / 2 > window.innerWidth / 2 ? 'left' : 'right'
+    const v = r.top + r.height / 2 > window.innerHeight / 2 ? 'up' : 'down'
+    setSide({ h, v })
+    setLook({ x: h === 'left' ? -3 : 3, y: v === 'up' ? -2.2 : 2.2 })
+  }, [])
+  const coached = useRef(false)
+  useEffect(() => {
+    if (!coachId) {
+      // the guide is closed: send them off to try it
+      if (coached.current) say('ลองใช้งานได้เลยค่ะ!', 2400)
+      coached.current = false
+      return
+    }
+    coached.current = true
+    aim()
+    void body.start(
+      coachWave
+        ? { rotate: [0, -12, 10, -8, 6, 0], y: [0, -12, 0, -6, 0], transition: { duration: 0.9 } }
+        : { y: [0, -10, 0], scaleY: [1, 1.04, 1], transition: { duration: 0.45, ease: 'easeOut' } },
+    )
+  }, [coachId, coachWave, body, aim, say])
 
   // close the summary on outside click or Escape
   useEffect(() => {
@@ -264,12 +310,30 @@ export function Mascot({ store, role, onGo }: Props) {
           window.setTimeout(() => setHappy(false), 1400)
           say(pick(DROPS), 1800)
           void body.start({ scaleY: [1, 0.82, 1.06, 1], scaleX: [1, 1.1, 0.97, 1], transition: { duration: 0.45 } })
+          if (coachId) aim() // the line opens towards the middle again from where she landed
           if (!saved.current.hint) setHint(true)
           save({ hint: true })
           // a click right after a drag must not count as a tap
           window.setTimeout(() => (dragged.current = false), 0)
         }}
       >
+        {/* the coaching line: stays up while the page wants it, a passing quip takes its place for a moment */}
+        <div className="mascot-coach-slot" aria-live="polite">
+          <AnimatePresence mode="wait">
+            {coach && !open && !quip && (
+              <motion.p
+                key={coach.id}
+                className="mascot-coach"
+                initial={{ opacity: 0, y: side.v === 'up' ? 10 : -10, scale: 0.88 }}
+                animate={{ opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 380, damping: 24, delay: 0.15 } }}
+                exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.12 } }}
+              >
+                {coach.text}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
+
         <AnimatePresence>
           {quip && !open && (
             <motion.p

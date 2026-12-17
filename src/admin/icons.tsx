@@ -136,3 +136,11 @@ export const IcDownload = (p: P) => (
     <path d="M5 19.5h14" />
   </svg>
 )
+
+/** an open book: the how-to */
+export const IcBook = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 6.500C10 5 7.500 4.500 4 4.500v14c3.500 0 6 .500 8 2 2-1.500 4.500-2 8-2v-14c-3.500 0-6 .500-8 2Z" />
+    <path d="M12 6.500v14" />
+  </svg>
+)

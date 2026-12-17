@@ -12,14 +12,16 @@ import { EventsPage } from './EventsPage'
 import { EmailPrompt } from './EmailPrompt'
 import { AnnouncePage } from './AnnouncePage'
 import { DashboardPage } from './DashboardPage'
-import { Mascot } from './Mascot'
+import { Mascot, type Coach } from './Mascot'
 import { SpotBar } from './SpotBar'
 import type { AdminPage, GoOpts, Preset, Spot } from './insights'
-import { IcBack, IcDashboard, IcEvent, IcLink, IcLogout, IcMegaphone, IcPeople, IcQueue, IcUsers } from './icons'
+import { IcBack, IcBook, IcDashboard, IcEvent, IcLink, IcLogout, IcMegaphone, IcPeople, IcQueue, IcUsers } from './icons'
+import { HowToPage } from './HowToPage'
+import type { StaffSlide } from './howtoSlides'
 import { ROLE_LABEL, firstBusyDay, initial } from './labels'
 import './admin.css'
 
-type Page = 'dashboard' | 'queue' | 'candidates' | 'announce' | 'events' | 'links' | 'users'
+type Page = AdminPage
 
 type Item = { id: Page; label: string; roles: Role[]; icon: ComponentType<SVGProps<SVGSVGElement>> }
 
@@ -42,6 +44,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
       { id: 'users', label: 'จัดการผู้ใช้', roles: ['admin'], icon: IcUsers },
     ],
   },
+  { label: 'ช่วยเหลือ', items: [{ id: 'howto', label: 'วิธีใช้งาน', roles: ['admin', 'manager'], icon: IcBook }] },
 ]
 
 let toastId = 0
@@ -55,6 +58,8 @@ export function AdminApp() {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [preset, setPreset] = useState<Preset>({}) // filters the next page opens with (set by dashboard drill-downs)
   const [spot, setSpot] = useState<Spot | null>(null) // rows the helper sent the person to look at
+  const [coach, setCoach] = useState<Coach | null>(null) // what the helper says on the how-to page
+  const coachStep = useCallback((s: StaffSlide, i: number) => setCoach({ id: String(i), text: s.coach, face: s.helper, wave: s.wave }), [])
 
   /** one way to change page: the menu, the dashboard's marks and the helper all come through here */
   const goTo = (p: AdminPage, o?: GoOpts) => {
@@ -236,6 +241,7 @@ export function AdminApp() {
               <LinksPage store={store} day={day} onDay={setDay} eventId={eventId} onEvent={setPickedEvent} toast={toast} />
             )}
             {current === 'users' && <UsersPage store={store} me={me} toast={toast} />}
+            {current === 'howto' && <HowToPage onDone={() => goTo('queue')} onStep={coachStep} />}
           </motion.div>
         </AnimatePresence>
       </main>
@@ -244,6 +250,7 @@ export function AdminApp() {
         store={view}
         role={me.role}
         onGo={goTo}
+        coach={current === 'howto' ? coach : null}
       />
 
       <CandidateDrawer email={open} store={view} onClose={() => setOpen(null)} toast={toast} role={me.role} />

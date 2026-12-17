@@ -344,3 +344,74 @@
     height: 84px;
   }
 }
+
+/* the coaching line (the how-to page): a speech bubble that stays up, opening towards the middle of the screen */
+
+.mascot-coach-slot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mascot-coach {
+  position: absolute;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 40px));
+  margin: 0;
+  padding: 10px 16px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: balance;
+  box-shadow: 0 10px 24px -12px rgba(20, 39, 29, 0.35);
+}
+
+/* the tail: a small corner of the bubble pointing at her */
+.mascot-coach::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-top: 0;
+  border-left: 0;
+}
+
+.mascot.v-up .mascot-coach {
+  bottom: calc(100% + 12px);
+}
+
+.mascot.v-down .mascot-coach {
+  top: calc(100% + 12px);
+}
+
+.mascot.h-left .mascot-coach {
+  right: 0;
+}
+
+.mascot.h-right .mascot-coach {
+  left: 0;
+}
+
+.mascot.v-up .mascot-coach::after {
+  bottom: -8px;
+  transform: rotate(45deg);
+}
+
+.mascot.v-down .mascot-coach::after {
+  top: -8px;
+  transform: rotate(225deg);
+}
+
+.mascot.h-left .mascot-coach::after {
+  right: 44px;
+}
+
+.mascot.h-right .mascot-coach::after {
+  left: 44px;
+}

@@ -1,0 +1,385 @@
+/* the guide cards (1080×1350); colours and type come from the app (src/index.css) */
+
+body {
+  margin: 0;
+  background: #d9d9de;
+}
+
+.g-all {
+  display: grid;
+  gap: 40px;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.g-page {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 44px 60px 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+}
+
+/* a soft green mark in the corner, echoing the logo */
+.g-page::before {
+  content: '';
+  position: absolute;
+  right: -180px;
+  top: -200px;
+  width: 520px;
+  height: 520px;
+  border-radius: 120px;
+  background: var(--brand);
+  opacity: 0.08;
+  transform: rotate(45deg);
+}
+
+.g-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 56px;
+}
+
+.g-logo {
+  height: 44px;
+}
+
+.g-sub {
+  padding-left: 18px;
+  border-left: 2px solid #d3d3d8;
+  color: #7a7a86;
+  font-family: var(--display);
+  font-size: 24px;
+}
+
+.g-count {
+  margin-left: auto;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: #fff;
+  color: #5c5c68;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 22px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.06);
+}
+
+.g-title {
+  position: relative;
+  margin-top: 34px;
+}
+
+.g-step {
+  display: inline-block;
+  padding: 6px 20px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 24px;
+}
+
+.g-title h1,
+.g-cover-body h1 {
+  margin: 18px 0 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 66px;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+}
+
+.g-title p {
+  margin: 10px 0 0;
+  color: #5c5c68;
+  font-size: 30px;
+}
+
+/* ---------- one phone + tips ---------- */
+
+.g-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 444px 1fr;
+  gap: 48px;
+  margin-top: 34px;
+}
+
+.g-phone {
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 54px;
+  background: #1b1c20;
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.35), inset 0 0 0 2px #3a3b42;
+}
+
+.g-screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: 42px;
+  background: var(--bg);
+}
+
+.g-screen > img {
+  display: block;
+}
+
+.g-ring {
+  position: absolute;
+  box-sizing: border-box;
+  border: 4px solid #2e8f2a;
+  border-radius: 16px;
+  box-shadow: 0 0 0 6px rgb(46 143 42 / 0.25);
+}
+
+.g-tag {
+  position: absolute;
+  z-index: 2;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: #2e8f2a;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 19px;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.18);
+}
+
+.g-tag.below {
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.g-tag.left {
+  top: 50%;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+
+.g-tag.right {
+  top: 50%;
+  left: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+
+.g-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 860px;
+}
+
+.g-tips {
+  display: grid;
+  gap: 26px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.g-tips li {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.g-n {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 24px;
+}
+
+.g-tips b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 29px;
+  line-height: 1.4;
+}
+
+.g-tips span:not(.g-n) {
+  display: block;
+  margin-top: 2px;
+  color: #5c5c68;
+  font-size: 24px;
+  line-height: 1.45;
+}
+
+.g-ill {
+  margin-top: auto;
+  margin-left: auto;
+  width: 300px;
+}
+
+.g-page .ill {
+  max-width: none;
+}
+
+.g-page .ill-frame {
+  display: none;
+}
+
+/* ---------- two phones ---------- */
+
+.g-pair {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 56px;
+  margin-top: 30px;
+}
+
+.g-pair-col {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.g-cap {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 28px;
+}
+
+.g-tips.row {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 34px;
+}
+
+.g-tips.row li {
+  grid-template-columns: 40px 1fr;
+  gap: 12px;
+}
+
+.g-tips.row .g-n {
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+}
+
+.g-tips.row b {
+  font-size: 25px;
+}
+
+.g-tips.row span:not(.g-n) {
+  font-size: 21px;
+}
+
+/* ---------- cover ---------- */
+
+.g-cover-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  margin-top: 60px;
+}
+
+.g-cover-body h1 {
+  font-size: 80px;
+}
+
+.g-cover-text p {
+  margin: 18px 0 0;
+  color: #5c5c68;
+  font-size: 32px;
+}
+
+.g-cover-ill {
+  margin-top: 20px;
+}
+
+.g-cover-steps {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 24px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.g-cover-steps li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  border-radius: 20px;
+  background: var(--card);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 28px;
+}
+
+.g-cover-url {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-top: 40px;
+  padding: 26px;
+  border: 2px dashed #c6c6ce;
+  border-radius: 24px;
+}
+
+.g-cover-url small {
+  color: #7a7a86;
+  font-size: 24px;
+}
+
+.g-cover-url strong {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 40px;
+  color: #2e8f2a;
+}
+
+.g-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 64px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--display);
+  font-size: 24px;
+  letter-spacing: 0.3px;
+}
+
+.g-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.g-tag.above {
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.g-tag.below-left {
+  top: calc(100% + 10px);
+  left: 0;
+}

@@ -8,6 +8,8 @@ import { PhaseBar } from './components/PhaseBar'
 import { Toasts, type ToastItem } from './components/Toast'
 import { MyApplication } from './components/MyApplication'
 import { Faq } from './components/Faq'
+import { HowTo } from './components/HowTo'
+import { SLIDES } from './guide/slides'
 import { LoginStep } from './steps/LoginStep'
 import { EventStep, type RosterView } from './steps/EventStep'
 import { DateStep } from './steps/DateStep'
@@ -41,6 +43,9 @@ import {
 } from './store'
 
 type User = { name: string; email: string }
+
+/** a page opened from the header, shown in place of the booking steps */
+type Panel = 'mine' | 'faq' | 'regions' | 'howto'
 
 let toastId = 0
 
@@ -87,12 +92,16 @@ export default function App() {
   const [date, setDate] = useState<Date | null>(boot?.land?.date ?? null)
   const [slot, setSlot] = useState<Slot | null>(boot?.land?.slot ?? null)
   const [note, setNote] = useState(boot?.land?.note ?? '')
+  // the waiting room is asking "cancel this queue?"
+  const [cancelAsking, setCancelAsking] = useState(false)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [oops, setOops] = useState(false)
   const [stage, setStage] = useState<Stage | null>(null) // the face for the part of the registration form being filled
   const [registering, setRegistering] = useState(false)
   // a page opened from the header, shown in place of the booking steps ('regions' is the list a visitor browses before signing in)
-  const [panel, setPanel] = useState<'mine' | 'faq' | 'regions' | null>(null)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  // the slide the how-to guide is on (kept while the guide is closed, so it reopens where it was left)
+  const [howto, setHowto] = useState(0)
   const { bookings, events, accounts } = useStore()
   // what HR's applicant sheet allows this candidate (read again each time they come to pick a region)
   const [roster, setRoster] = useState<RosterView>({ status: 'checking' })
@@ -117,6 +126,8 @@ export default function App() {
   const hasBooking = !!booking
   const noShow = booking?.status === 'noshow'
   const interviewDone = !!booking && !noShow && interviewHeld(booking)
+  // only counts while the waiting room is actually showing the question
+  const askingCancel = cancelAsking && step === WAIT && !noShow && !interviewDone
   // after a "fail", offer the other events that still have room
   const othersOpen =
     resultOpen && result === 'fail' && user
@@ -132,7 +143,7 @@ export default function App() {
   const closePanel = useCallback(() => setPanel(null), [])
 
   // header: the candidate's own page, the way back to the region list, sign out
-  const openPanel = (p: 'mine' | 'faq' | 'regions' | null) => {
+  const openPanel = (p: Panel | null) => {
     setPanel(p)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -243,6 +254,10 @@ export default function App() {
         summary: user ? `คุณ${user.name}` : undefined,
         content: (
           <LoginStep
+            onHowTo={() => {
+              setPanel('howto')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
             onModeChange={(m) => setRegistering(m === 'register')}
             onMood={setStage}
             onFail={() => {
@@ -361,7 +376,7 @@ export default function App() {
                 return false
               }
               if (problem === 'locked') {
-                toast('เลื่อนนัดไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป')
+                toast('เปลี่ยนคิวไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป')
                 setStep(WAIT)
                 return false
               }
@@ -419,8 +434,11 @@ export default function App() {
             status={booking?.status ?? 'waiting'}
             announceAt={scheduledAt}
             onOtherEvent={() => setStep(1)}
+            asking={cancelAsking}
+            onAsking={setCancelAsking}
             toast={toast}
-            onReschedule={() => {
+            onRebook={() => {
+              setDate(null)
               setSlot(null)
               setStep(2)
             }}
@@ -430,12 +448,13 @@ export default function App() {
                 toast('ยกเลิกไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป')
                 return
               }
+              // no separate "move" button: cancelling frees the seat and starts booking again from the region list
               setEventId(null)
               setDate(null)
               setSlot(null)
               setNote('')
               setStep(1)
-              toast('ยกเลิกคิวแล้ว เลือกอีเวนต์ใหม่ได้เลย')
+              toast('ยกเลิกคิวแล้ว เลือกภาค วัน และคิวใหม่ได้เลย')
             }}
           />
         ),
@@ -448,7 +467,7 @@ export default function App() {
         ),
       },
     ],
-    [user, event, eventId, events, date, slot, note, applicationNote, toast, meet, meetWaiting, bookedEvent, resultOpen, result, othersOpen, scheduledAt, booking?.status, roster, loadRoster],
+    [user, event, eventId, events, date, slot, note, applicationNote, toast, meet, meetWaiting, bookedEvent, resultOpen, result, othersOpen, scheduledAt, booking?.status, roster, loadRoster, cancelAsking],
   )
 
   const section = sectionOf(step)
@@ -469,8 +488,15 @@ export default function App() {
         ? { key: 'result-fail', lines: [`ขอบคุณคุณ${who} ที่มาสัมภาษณ์`], tail: 'ผลรอบนี้ ', hl: 'ยังไม่ผ่าน' }
         : { key: 'result-wait', lines: [`ผลสัมภาษณ์ของคุณ${who}`], tail: 'อยู่ในสถานะ ', hl: 'รอพิจารณา' }
 
-  // the waiting room after the interview, or after a missed one
-  const waitHeadline = noShow
+  // the waiting room after the interview, or after a missed one, or while it asks before cancelling
+  const waitHeadline = askingCancel && date
+    ? {
+        key: 'wait-cancel',
+        lines: ['แน่ใจนะว่าจะยกเลิกคิว'],
+        tail: '',
+        hl: `วัน${WEEKDAYS_TH[date.getDay()]}ที่ ${date.getDate()} ${MONTHS_SHORT_TH[date.getMonth()]}`,
+      }
+    : noShow
     ? { key: 'wait-noshow', lines: ['พลาดคิวสัมภาษณ์ไปไม่เป็นไร'], tail: 'จองคิว ', hl: 'ใหม่ได้เลย' }
     : interviewDone
       ? { key: 'wait-done', lines: ['สัมภาษณ์เสร็จแล้ว ขอบคุณคุณ' + who], tail: 'ตอนนี้ ', hl: 'รอประกาศผล' }
@@ -507,6 +533,8 @@ export default function App() {
       ? { key: 'view-mine', lines: ['ใบสมัครและคิวสัมภาษณ์ของ'], tail: '', hl: `คุณ${who}` }
       : view === 'faq'
         ? { key: 'view-faq', lines: ['ข้อสงสัยก่อนวันสัมภาษณ์'], tail: '', hl: 'ตอบไว้ให้แล้ว' }
+        : view === 'howto'
+          ? { key: `view-howto-${howto}`, ...SLIDES[howto].head }
         : view === 'regions'
           ? { key: 'view-regions', lines: ['สนใจฝึกงานกับเรา'], tail: 'ใน', hl: 'ภาคไหนดี' }
           : stepHeadline
@@ -516,7 +544,9 @@ export default function App() {
   const stepMood: Mood =
     step === RESULT
       ? resultMood
-      : step === WAIT && noShow
+      : askingCancel
+        ? 'comfort'
+        : step === WAIT && noShow
         ? 'oops'
         : step === WAIT && interviewDone
           ? 'hope'
@@ -544,7 +574,8 @@ export default function App() {
         : booking
           ? 'คิวของคุณ'
           : 'ใบสมัครพร้อมแล้ว!'
-  const viewMood: Mood | null = view === 'mine' ? mineMood : view === 'regions' ? 'welcome' : view === 'faq' ? 'curious' : null
+  const viewMood: Mood | null =
+    view === 'mine' ? mineMood : view === 'regions' ? 'welcome' : view === 'faq' ? 'curious' : view === 'howto' ? SLIDES[howto].mood : null
   const mood: Mood = viewMood ?? stepMood
   const say = view
     ? view === 'mine'
@@ -553,14 +584,18 @@ export default function App() {
         : mineSay
       : view === 'regions'
         ? 'ดูได้เลยนะ!'
-        : undefined
+        : view === 'howto'
+          ? SLIDES[howto].say
+          : undefined
     : step === 0 && registering
       ? stage?.say
-      : undefined
+      : askingCancel
+        ? 'จะไปแล้วเหรอ…'
+        : undefined
 
   return (
     <div className="app">
-      <Header user={user} active={view ?? (user && step === 1 ? 'regions' : null)}onMyApplication={openMine} onPickRegion={pickRegion} onFaq={() => openPanel('faq')} onLogout={() => void logout()} />
+      <Header user={user} active={view ?? (user && step === 1 ? 'regions' : null)}onMyApplication={openMine} onPickRegion={pickRegion} onFaq={() => openPanel('faq')} onHowTo={() => openPanel('howto')} onLogout={() => void logout()} />
 
       <main className={`hero ${!view && step === 0 && registering && stage ? 'filling' : ''}`}>
         <section className="hero-main">
@@ -592,6 +627,18 @@ export default function App() {
                 />
               ) : view === 'faq' ? (
                 <Faq onBack={closePanel} />
+              ) : view === 'howto' ? (
+                <HowTo
+                  index={howto}
+                  onIndex={setHowto}
+                  onBack={closePanel}
+                  onDone={() => {
+                    closePanel()
+                    setHowto(0)
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  doneLabel={!user ? 'เริ่มสมัครเลย' : booking ? 'กลับไปดูคิวของฉัน' : 'ไปจองคิวเลย'}
+                />
               ) : view === 'regions' ? (
                 <div className="mypage">
                   <button type="button" className="back-link" onClick={closePanel}>
@@ -633,7 +680,7 @@ export default function App() {
           <Illustration
             mood={mood}
             say={say}
-            suit={!view && (step === 4 || step === WAIT)}
+            suit={view === 'howto' ? !!SLIDES[howto].suit : !view && (step === 4 || step === WAIT)}
             pickLabel={!view && step >= 2 && date ? formatShort(date) : undefined}
             pickSub={!view && step >= 2 && slot ? `${slot.time}–${slot.end} น.` : undefined}
           />

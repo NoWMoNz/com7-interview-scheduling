@@ -5,10 +5,11 @@ type Props = {
   /** who is signed in, if anyone */
   user: { name: string; email: string } | null
   /** the header link for what is on screen now, if any */
-  active: 'mine' | 'faq' | 'regions' | null
+  active: 'mine' | 'faq' | 'regions' | 'howto' | null
   onMyApplication: () => void
   onPickRegion: () => void
   onFaq: () => void
+  onHowTo: () => void
   onLogout: () => void
 }
 
@@ -28,11 +29,12 @@ const svg = (d: string) => (
 const ICON: Record<string, ReactNode> = {
   การสมัครของฉัน: svg('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4'),
   เลือกภาค: svg('M12 21s-6.500-5.600-6.500-11a6.500 6.500 0 0 1 13 0C18.500 15.400 12 21 12 21ZM12 12.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400Z'),
+  วิธีใช้งาน: svg('M4 5.500A1.500 1.500 0 0 1 5.500 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4ZM20 5.500A1.500 1.500 0 0 0 18.500 4H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6Z'),
   เรียนรู้เพิ่มเติม: svg('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.600 9.400a2.500 2.500 0 1 1 3.600 2.200c-.7.400-1.200.9-1.200 1.700M12 16.800v.1'),
   logout: svg('M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9'),
 }
 
-export function Header({ user, active, onMyApplication, onPickRegion, onFaq, onLogout }: Props) {
+export function Header({ user, active, onMyApplication, onPickRegion, onFaq, onHowTo, onLogout }: Props) {
   const [hover, setHover] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
 
@@ -54,6 +56,7 @@ export function Header({ user, active, onMyApplication, onPickRegion, onFaq, onL
   const links: [string, () => void, boolean][] = [
     ['การสมัครของฉัน', onMyApplication, active === 'mine'],
     ['เลือกภาค', onPickRegion, active === 'regions'],
+    ['วิธีใช้งาน', onHowTo, active === 'howto'],
     ['เรียนรู้เพิ่มเติม', onFaq, active === 'faq'],
   ]
 

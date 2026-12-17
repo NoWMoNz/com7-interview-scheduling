@@ -1625,6 +1625,35 @@ button:disabled {
   .row .link-btn {
     white-space: nowrap;
   }
+
+  /* the confirm ticket sits in the narrow timeline card: side by side, its details squeezed to a word per line.
+     On a phone the queue stub goes under the details instead */
+  .ticket {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ticket::before,
+  .ticket::after {
+    display: none;
+  }
+
+  .ticket-main {
+    padding: 14px 16px 10px;
+  }
+
+  .ticket-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .ticket-stub {
+    grid-auto-flow: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px 10px;
+    border-left: 0;
+    border-top: 2px dashed #d7d7e2;
+    text-align: left;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1814,6 +1843,20 @@ button:disabled {
 .res-pass .res-hero {
   background: rgba(88, 186, 71, 0.14);
   border-color: var(--brand);
+}
+
+/* asking before a booking is cancelled */
+.res-warn {
+  background: rgba(255, 110, 110, 0.08);
+  border-color: rgba(255, 140, 140, 0.45);
+}
+
+.btn-brand.btn-danger {
+  background: #ff8a8a;
+}
+
+.btn-brand.btn-danger:hover:not(:disabled) {
+  box-shadow: 0 8px 22px rgba(255, 110, 110, 0.35);
 }
 
 .res-title {
@@ -3313,5 +3356,321 @@ button:disabled {
 
   .tix-top {
     flex-direction: column;
+  }
+}
+
+/* -------------------------------------------------------------- how-to (วิธีใช้งาน) */
+/* on the page itself, not in a dark card: the same look as the PNG guide (guide/out) */
+
+.howto {
+  position: relative;
+}
+
+.howto-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.howto-step {
+  position: relative;
+  display: inline-grid;
+  overflow: hidden;
+  padding: 5px 18px;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.howto-step > span {
+  grid-area: 1 / 1;
+}
+
+.howto-dots {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.howto-dots button {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* the dot itself is drawn small inside a bigger tap target */
+.howto-dots button::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: #d3d3d8;
+  transition: background-color 0.25s;
+}
+
+.howto-dots button.done::before {
+  background: #9edb8b;
+}
+
+.howto-dots button:hover::before {
+  background: #a9a9b3;
+}
+
+.howto-dot-on {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 0 4px rgba(88, 186, 71, 0.22);
+}
+
+.howto-count {
+  padding: 4px 14px;
+  background: #fff;
+  color: #5c5c68;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 15px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+
+.howto-body {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 44px;
+  align-items: stretch;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.howto-body:active {
+  cursor: grabbing;
+}
+
+.howto-phone {
+  padding: 10px;
+  background: #1b1c20;
+  border-radius: 46px;
+  box-shadow:
+    inset 0 0 0 2px #3a3b42,
+    0 30px 60px -22px rgba(0, 0, 0, 0.38);
+  user-select: none;
+}
+
+.howto-screen {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 390 / 720;
+  background: var(--bg);
+  border-radius: 36px;
+}
+
+.howto-page {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.howto-page img {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+
+.howto-ring {
+  position: absolute;
+  z-index: 2;
+  border: 3px solid #2e8f2a;
+  border-radius: 12px;
+  box-shadow: 0 0 0 5px rgba(46, 143, 42, 0.25);
+  pointer-events: none;
+}
+
+.howto-tag {
+  position: absolute;
+  padding: 4px 11px;
+  background: #2e8f2a;
+  color: #fff;
+  border-radius: 9px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.18);
+}
+
+.howto-tag.below {
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.howto-tag.above {
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.howto-tag.below-left {
+  top: calc(100% + 7px);
+  left: 0;
+}
+
+.howto-tag.above-left {
+  bottom: calc(100% + 7px);
+  left: 0;
+}
+
+.howto-text {
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+
+.howto-tips {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howto-tips li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.howto-n {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.howto-tips b {
+  display: block;
+  padding-top: 3px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 1.45;
+}
+
+.howto-tips li span:not(.howto-n) {
+  display: block;
+  margin-top: 3px;
+  color: #5c5c68;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.howto-actions {
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 30px;
+}
+
+/* the page is light here: the back link takes the page's ink */
+.howto-actions .link-btn {
+  color: var(--gray);
+  text-decoration-color: #c6c6ce;
+}
+
+.howto-actions .link-btn:hover {
+  color: var(--ink);
+}
+
+/* the login card's way in */
+.howto-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .howto-top {
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .howto-dots {
+    gap: 0;
+  }
+
+  .howto-dots button {
+    width: 18px;
+  }
+
+  .howto-count {
+    display: none;
+  }
+
+  .howto-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .howto-phone {
+    width: min(260px, 76%);
+    justify-self: center;
+    border-radius: 40px;
+  }
+
+  .howto-screen {
+    border-radius: 31px;
+  }
+
+  .howto-tag {
+    font-size: 12px;
+    padding: 3px 9px;
+  }
+
+  .howto-text {
+    min-height: 240px;
+  }
+
+  .howto-tips {
+    gap: 18px;
+  }
+
+  .howto-tips li {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .howto-n {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+
+  .howto-tips b {
+    font-size: 18px;
+  }
+
+  .howto-tips li span:not(.howto-n) {
+    font-size: 15px;
   }
 }
