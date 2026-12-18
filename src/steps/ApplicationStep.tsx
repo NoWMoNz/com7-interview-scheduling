@@ -412,7 +412,7 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
 
           {group === 'education' && (
             <>
-              {field('highestEducation', 'ระดับการศึกษาที่กำลังเรียน', { chips: EDUCATION })}
+              {field('highestEducation', 'ระดับการศึกษาที่กำลังศึกษา', { chips: EDUCATION })}
               {field('institution', 'สถาบันการศึกษา', { wide: true, suggest: UNIVERSITIES })}
               {field('major', 'สาขาวิชา', { wide: true })}
               {field('studyYear', 'ชั้นปี', { chips: YEARS, compact: true })}
@@ -487,7 +487,7 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
                 <span className="app-consent-text">
                   <b>ความยินยอมข้อมูลส่วนบุคคล (PDPA)</b>
                   <span>
-                    ข้าพเจ้ายินยอมให้ Comm7 เก็บ ใช้ และเปิดเผยข้อมูลส่วนบุคคลตามที่กรอกไว้ เพื่อการพิจารณารับสมัครงาน
+                    ข้าพเจ้ายินยอมให้ COM7 เก็บ ใช้ และเปิดเผยข้อมูลส่วนบุคคลตามที่กรอกไว้ เพื่อการพิจารณารับสมัครงาน
                     ตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล
                   </span>
                 </span>

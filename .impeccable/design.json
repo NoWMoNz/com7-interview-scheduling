@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-08T00:00:00.000Z",
-  "title": "Design System: Comm7 Interview Scheduling, Admin",
+  "title": "Design System: COM7 Interview Scheduling, Admin",
   "extensions": {
     "colorMeta": {
       "rail-enamel": { "role": "neutral", "displayName": "Enamel Rail", "canonical": "#14271D", "tonalRamp": ["#0A140F", "#14271D", "#244535", "#386049", "#55806A", "#7FA48E", "#B3CDBD", "#E6EFE8"] },
@@ -109,7 +109,7 @@
   ],
   "narrative": {
     "northStar": "The Station Line",
-    "overview": "HR's day is a line, not a grid. Anything ordered in time is drawn as stations on a track: the day's interview queue, the applicant route from sign-up to decision, the chart's day axis, and an event's date range. The look is Bangkok skytrain wayfinding rendered in Comm7 colours: enamel deep-green rail, pale station-tile ground, brand-green track, white panels lifted by soft shadows, and queue codes (A02) set as rounded station-code plates.\n\nThe system is a working tool used all day at a laptop. Density is moderate and rows are generous (16px row padding, 46px controls). Pills and large round forms carry over the applicant page's family feel, reinterpreted for an operator. Every state is spelled in words as well as colour.",
+    "overview": "HR's day is a line, not a grid. Anything ordered in time is drawn as stations on a track: the day's interview queue, the applicant route from sign-up to decision, the chart's day axis, and an event's date range. The look is Bangkok skytrain wayfinding rendered in COM7 colours: enamel deep-green rail, pale station-tile ground, brand-green track, white panels lifted by soft shadows, and queue codes (A02) set as rounded station-code plates.\n\nThe system is a working tool used all day at a laptop. Density is moderate and rows are generous (16px row padding, 46px controls). Pills and large round forms carry over the applicant page's family feel, reinterpreted for an operator. Every state is spelled in words as well as colour.",
     "keyCharacteristics": [
       "One signature: the station line (track, nodes, solid behind now, dashed ahead), reused in four places.",
       "Two dark-green surfaces only: the rail and the summary board or route panel.",

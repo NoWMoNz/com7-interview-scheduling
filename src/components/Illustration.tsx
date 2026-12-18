@@ -415,7 +415,7 @@ export function Illustration({ mood, say, pickLabel, pickSub, suit = false }: Pr
         </defs>
 
         <g clipPath="url(#ill-clip)">
-          {/* the company mark behind her: a rounded green diamond with the 7 cut out of it, redrawn from the Comm7 logo */}
+          {/* the company mark behind her: a rounded green diamond with the 7 cut out of it, redrawn from the COM7 logo */}
           <motion.g style={{ x: sunX, y: sunY }}>
             <motion.g
               initial={{ scale: 0 }}

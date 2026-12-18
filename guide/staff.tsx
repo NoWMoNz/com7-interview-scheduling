@@ -30,7 +30,7 @@ const MAX_H = 780
 function Head({ n }: { n: number }) {
   return (
     <header className="g-top">
-      <img src="/comm7-logo.png" alt="Comm7" className="g-logo" />
+      <img src="/comm7-logo.png" alt="COM7" className="g-logo" />
       <span className="g-sub">HR · คู่มือต้นสังกัด (ผู้สัมภาษณ์)</span>
       <span className="g-count">
         {n + 1}/{PAGES.length}

@@ -337,8 +337,10 @@ export function RankedBars({ rows, unit, onPick }: { rows: Ranked[]; unit: strin
               aria-label={`${r.name}: ${r.value} ${unit}`}
               {...bind(`${r.value} ${unit}`, r.name)}
             >
-              {/* leave room after the bar for its value */}
-              <i style={{ width: `calc(${r.value / max} * (100% - 44px))` }} />
+              {/* the biggest row fills its whole track; the value sits after the track */}
+              <span className="ranked-track">
+                <i style={{ width: `${(r.value / max) * 100}%` }} />
+              </span>
               <b>{r.value}</b>
             </span>
           </li>

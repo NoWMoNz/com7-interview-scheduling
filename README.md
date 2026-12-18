@@ -1,4 +1,4 @@
-# Comm7 Careers · Interview Scheduling System
+# COM7 Careers · Interview Scheduling System
 
 Online interview booking for internship candidates, plus an admin area for HR. Candidates register, pick a region and a time slot, and get a Google Meet room made automatically. HR runs the queue, records decisions and announces results.
 

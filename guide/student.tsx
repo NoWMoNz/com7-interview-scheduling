@@ -56,7 +56,7 @@ const PAGES: Page[] = [
       { b: 'งานที่สมัคร', t: 'จังหวัดที่สะดวกทำงาน เลือกได้ 3 จังหวัด' },
       { b: 'ข้อมูลส่วนตัว' },
       { b: 'สถานภาพและช่องทางติดต่อ' },
-      { b: 'การศึกษาที่เรียนอยู่' },
+      { b: 'สถานศึกษาปัจจุบัน' },
       { b: 'เรซูเม่ (ไม่บังคับ)', t: 'แนบไฟล์ PDF ได้ ถ้าไม่แนบ ระบบจะสร้างใบสมัครเป็น PDF จากข้อมูลที่กรอกให้' },
     ],
     mood: 'present',
@@ -151,7 +151,7 @@ const H = 1350
 function Head({ n }: { n: number }) {
   return (
     <header className="g-top">
-      <img src="/comm7-logo.png" alt="Comm7" className="g-logo" />
+      <img src="/comm7-logo.png" alt="COM7" className="g-logo" />
       <span className="g-sub">Careers · คู่มือนักศึกษา</span>
       <span className="g-count">
         {n + 1}/{PAGES.length}

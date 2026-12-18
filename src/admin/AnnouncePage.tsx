@@ -192,9 +192,12 @@ function EventAnnounce({ ev, store, now, onGo, toast }: DetailProps) {
           role="img"
           aria-label={`ผ่าน ${t.pass} ไม่ผ่าน ${t.fail} ยังไม่ตัดสิน ${t.pending} คน`}
         >
-          {(['pass', 'fail', 'pending'] as const).map((r) => (
-            <i key={r} className={r} style={{ flexGrow: t[r] }} />
-          ))}
+          {/* a segment with nobody in it is left out: even at zero width it would add a gap and inset the bar */}
+          {(['pass', 'fail', 'pending'] as const)
+            .filter((r) => t[r] > 0)
+            .map((r) => (
+              <i key={r} className={r} style={{ flexGrow: t[r] }} />
+            ))}
         </div>
 
         <div className="adm-ann-tiles">

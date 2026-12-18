@@ -8,17 +8,17 @@ web
 
 ## Users
 
-Comm7's HR team (admins) and interviewers (limited role), working at a laptop or desktop. Daily jobs: see who is interviewing when and mark whether each interview happened, record a hiring decision per candidate, open and attach interview links, open and manage internship events, manage staff accounts, and read an overview of the intake. Interviewers only need the queue and the candidate list.
+COM7's HR team (admins) and interviewers (limited role), working at a laptop or desktop. Daily jobs: see who is interviewing when and mark whether each interview happened, record a hiring decision per candidate, open and attach interview links, open and manage internship events, manage staff accounts, and read an overview of the intake. Interviewers only need the queue and the candidate list.
 
 Candidates are a separate audience on the same product (the applicant page at `/`). That page is settled and stays as it is, apart from the result step after the waiting room.
 
 ## Product Purpose
 
-Comm7 Careers interview scheduling: candidates choose an internship event, a day and a time slot; HR runs the interviews from the admin area at `/#/admin`. Success for the admin is that HR can answer "who is next, did it happen, what did we decide" in seconds, and read the intake at a glance.
+COM7 Careers interview scheduling: candidates choose an internship event, a day and a time slot; HR runs the interviews from the admin area at `/#/admin`. Success for the admin is that HR can answer "who is next, did it happen, what did we decide" in seconds, and read the intake at a glance.
 
 ## Positioning
 
-A scheduler built around Comm7's internship events: HR defines an event once (dates, hours, minutes per interview, seats) and the system generates the slots, the queue codes (A01, A02 …) and an automatic Meet room per candidate.
+A scheduler built around COM7's internship events: HR defines an event once (dates, hours, minutes per interview, seats) and the system generates the slots, the queue codes (A01, A02 …) and an automatic Meet room per candidate.
 
 ## Operating Context
 
@@ -30,7 +30,7 @@ Seven admin pages, all of which keep their function: Dashboard (admin landing; K
 
 ## Brand Commitments
 
-Comm7 logo (grey wordmark with a green mark, `public/comm7-logo.png`) and its green. The applicant page (black cards, Comm7 green buttons, Prompt for display and IBM Plex Sans Thai for body) is liked and unchanged; the admin stays in the same family but may reinterpret it.
+COM7 logo (grey wordmark with a green mark, `public/comm7-logo.png`) and its green. The applicant page (black cards, COM7 green buttons, Prompt for display and IBM Plex Sans Thai for body) is liked and unchanged; the admin stays in the same family but may reinterpret it.
 
 ## Evidence on Hand
 

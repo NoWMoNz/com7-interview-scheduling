@@ -42,7 +42,7 @@ export function AdminLogin({ onSuccess }: { onSuccess: (s: Staff) => void }) {
             <i key={i} />
           ))}
         </div>
-        <img className="adm-login-logo" src="/comm7-logo.png" alt="Comm7" width={450} height={159} />
+        <img className="adm-login-logo" src="/comm7-logo.png" alt="COM7" width={450} height={159} />
       </div>
 
       <motion.form

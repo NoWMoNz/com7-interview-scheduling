@@ -186,11 +186,13 @@ button:disabled {
   display: block;
 }
 
+/* the mask clips the line while it slides in; the side room keeps it from also clipping the highlight brush,
+   which reaches past the text on both sides (a headline that starts with the highlight lost its left end) */
 .line-mask {
   display: block;
   overflow: hidden;
-  padding: 0.28em 0 0.16em;
-  margin: -0.28em 0 -0.16em;
+  padding: 0.28em 14px 0.16em;
+  margin: -0.28em -14px -0.16em;
 }
 
 .line {

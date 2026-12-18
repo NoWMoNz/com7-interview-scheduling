@@ -1,6 +1,6 @@
 ---
-name: Comm7 Interview Scheduling, Admin
-description: HR's day drawn as a station line on enamel-green rail and station-tile ground, in Comm7 green.
+name: COM7 Interview Scheduling, Admin
+description: HR's day drawn as a station line on enamel-green rail and station-tile ground, in COM7 green.
 colors:
   rail-enamel: "#14271D"
   rail-ink: "#E6EFE8"
@@ -144,15 +144,15 @@ components:
     width: "480px"
 ---
 
-# Design System: Comm7 Interview Scheduling, Admin
+# Design System: COM7 Interview Scheduling, Admin
 
-This is the HR and interviewer area (`/admin`). The applicant page (`/`, `src/index.css`) is a separate surface. The admin world inherits only the Comm7 brand tokens from it: green `#58BA47` (`--brand`, here `track-green`), ink `#22252B` (`--ink`, here `brand-ink`, used for primary pills and selected chips), the light-green highlight `#9EDB8B`, and the font pair Prompt (display) with IBM Plex Sans Thai (body). Everything else below is admin-only and lives under `.adm` in `src/admin/admin.css`.
+This is the HR and interviewer area (`/admin`). The applicant page (`/`, `src/index.css`) is a separate surface. The admin world inherits only the COM7 brand tokens from it: green `#58BA47` (`--brand`, here `track-green`), ink `#22252B` (`--ink`, here `brand-ink`, used for primary pills and selected chips), the light-green highlight `#9EDB8B`, and the font pair Prompt (display) with IBM Plex Sans Thai (body). Everything else below is admin-only and lives under `.adm` in `src/admin/admin.css`.
 
 ## Overview
 
 **Creative North Star: "The Station Line"**
 
-HR's day is a line, not a grid. Anything ordered in time is drawn as stations on a track: the day's interview queue, the applicant route from sign-up to decision, the chart's day axis, and an event's date range. The look is Bangkok skytrain wayfinding rendered in Comm7 colours: enamel deep-green rail, pale station-tile ground, brand-green track, white panels lifted by soft shadows, and queue codes (A02) set as rounded station-code plates.
+HR's day is a line, not a grid. Anything ordered in time is drawn as stations on a track: the day's interview queue, the applicant route from sign-up to decision, the chart's day axis, and an event's date range. The look is Bangkok skytrain wayfinding rendered in COM7 colours: enamel deep-green rail, pale station-tile ground, brand-green track, white panels lifted by soft shadows, and queue codes (A02) set as rounded station-code plates.
 
 The system is a working tool used all day at a laptop. Density is moderate and rows are generous (16px row padding, 46px controls). Pills and large round forms carry over the applicant page's family feel, reinterpreted for an operator. Every state is spelled in words as well as colour: status badges and selects carry their label, and the node shape differs per state.
 

@@ -9,7 +9,7 @@ export const GROUP_LABEL: Record<Group, string> = {
   job: 'งานที่สมัคร',
   personal: 'ข้อมูลส่วนตัว',
   contact: 'สถานภาพและช่องทางติดต่อ',
-  education: 'การศึกษาที่เรียนอยู่',
+  education: 'สถานศึกษาปัจจุบัน',
   resume: 'เรซูเม่',
 }
 

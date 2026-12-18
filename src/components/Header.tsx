@@ -76,7 +76,7 @@ export function Header({ user, active, onMyApplication, onPickRegion, onFaq, onH
         <motion.img
           className="brand-logo"
           src="/comm7-logo.png"
-          alt="Comm7"
+          alt="COM7"
           width={450}
           height={159}
           whileHover={{ scale: 1.05 }}

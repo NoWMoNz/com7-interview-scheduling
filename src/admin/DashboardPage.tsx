@@ -182,7 +182,7 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
 
         <ChartCard
           className="half"
-          title="การจองที่นั่งแต่ละอีเวนต์"
+          title="การจองแต่ละอีเวนต์"
           table={{ head: ['อีเวนต์', 'จองแล้ว', 'ที่นั่งทั้งหมด'], rows: d.seats.map((s) => [s.name + (s.tag ? ` (${s.tag})` : ''), s.value, s.of]) }}
         >
           <MeterList rows={d.seats} unit="ที่นั่ง" onPick={(id) => onGo('candidates', { event: id })} />

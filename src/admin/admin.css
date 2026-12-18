@@ -1,6 +1,6 @@
 /* ================================================================ admin (HR)
    The day is a line: the queue, the applicant route and an event's dates are drawn as stations on a track.
-   Enamel-green rail, station-tile ground, Comm7 green as the line. */
+   Enamel-green rail, station-tile ground, COM7 green as the line. */
 
 .adm {
   /* ground and panels */
@@ -20,7 +20,7 @@
   --rail-ink: #e6efe8;
   --rail-ink-2: #9db3a3;
 
-  /* the track (Comm7 green) and what sits on it */
+  /* the track (COM7 green) and what sits on it */
   --track: #58ba47;
   --track-ink: #2b7a20;
   --track-wash: #e2f3dd;
@@ -1625,11 +1625,30 @@
   font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.2s;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
 }
 
 .adm-seg-btn:hover:not(:disabled) {
   color: var(--a-ink);
+}
+
+/* pointing at an option that is not chosen yet lights it in the colour it would take, so it reads as clickable */
+.adm-seg-btn:hover:not(:disabled):not(.on) {
+  background: rgba(20, 39, 29, 0.07);
+}
+
+.adm-seg-btn:hover:not(:disabled):not(.on)[data-tone='ok'] {
+  background: color-mix(in srgb, var(--track) 40%, transparent);
+}
+
+.adm-seg-btn:hover:not(:disabled):not(.on)[data-tone='bad'] {
+  background: color-mix(in srgb, var(--bad-bg) 70%, transparent);
+}
+
+.adm-seg-btn:hover:not(:disabled):not(.on)[data-tone='warn'] {
+  background: color-mix(in srgb, var(--warn-bg) 70%, transparent);
 }
 
 .adm-seg-btn.on {
@@ -3535,12 +3554,21 @@
   border-radius: 6px;
 }
 
+.ranked-track {
+  flex: 1;
+  min-width: 0;
+  height: 14px;
+  overflow: hidden;
+  background: var(--viz-track);
+  border-radius: 999px;
+}
+
 .ranked-lane i {
   display: block;
   min-width: 3px;
-  height: 16px;
+  height: 100%;
   background: var(--viz-series);
-  border-radius: 0 8px 8px 0;
+  border-radius: 999px;
   transition: filter 0.15s;
 }
 
@@ -3550,7 +3578,9 @@
 }
 
 .ranked-lane b {
+  min-width: 3ch; /* same width on every row, so all the tracks end at the same place */
   font-weight: 600;
+  text-align: right;
 }
 
 /* ---------- the dashboard's marks open the list behind them ---------- */
@@ -4708,12 +4738,24 @@ button.ranked-name.link:hover {
   line-height: 1.3;
 }
 
-/* the key words get the brush of the PNG cards: a soft green band under the text */
+/* the key words get the same hand-drawn brush as the applicant page headline, drawn behind the text */
 .adm-howto-hl {
+  position: relative;
+  display: inline-block;
   padding: 0 4px;
-  background: linear-gradient(transparent 52%, #bfe6b4 52%, #bfe6b4 92%, transparent 92%);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  isolation: isolate;
+}
+
+.adm-howto-hl::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 46%;
+  right: -3px;
+  bottom: -2%;
+  left: -3px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 26' preserveAspectRatio='none'><path fill='%239EDB8B' d='M0 9Q4 2 14 4L62 1 122 3 182 0Q197 2 200 9L198 17Q200 23 192 25L132 22 72 26 10 23Q2 22 0 17Z'/></svg>")
+    center / 100% 100% no-repeat;
 }
 
 .adm-howto-lead {
