@@ -1,6 +1,6 @@
 # not part of the website
 apps-script
-supabase
+supabase/migrations
 docs
 .impeccable
 dist
