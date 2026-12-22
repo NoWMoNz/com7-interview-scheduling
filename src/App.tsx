@@ -375,6 +375,14 @@ export default function App() {
                 setStep(3)
                 return false
               }
+              if (problem === 'day') {
+                // the page was open past midnight, or HR changed the schedule: this day or time is not offered any more
+                toast('วันหรือเวลานี้จองไม่ได้แล้ว เลือกวันใหม่อีกครั้ง')
+                setDate(null)
+                setSlot(null)
+                setStep(2)
+                return false
+              }
               if (problem === 'locked') {
                 toast('เปลี่ยนคิวไม่ได้ ใกล้เวลาสัมภาษณ์เกินไป')
                 setStep(WAIT)

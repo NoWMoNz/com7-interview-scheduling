@@ -240,6 +240,21 @@ function bookingRow(p: Partial<Booking>): Partial<BookingRow> {
 
 // ---------- loading ----------
 
+/** Supabase answers with 1,000 rows at most and does not say it stopped there: ask page by page (the query needs a fixed order) */
+const PAGE = 1000
+type Failure = { message: string }
+async function everyRow<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: Failure | null }>,
+): Promise<{ data: T[]; error: null } | { data: null; error: Failure }> {
+  const rows: T[] = []
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1)
+    if (error) return { data: null, error }
+    rows.push(...(data ?? []))
+    if (!data || data.length < PAGE) return { data: rows, error: null }
+  }
+}
+
 async function load(t: Table) {
   if (!PUBLIC.includes(t) && !state.userId) {
     if (t === 'candidates') state.candidates = []
@@ -257,12 +272,16 @@ async function load(t: Table) {
       break
     }
     case 'slot_usage': {
-      const { data, error } = await supabase.from('slot_usage').select('event_id, date, time, taken')
+      const { data, error } = await everyRow((from, to) =>
+        supabase.from('slot_usage').select('event_id, date, time, taken').gt('taken', 0).order('event_id').order('date').order('time').range(from, to),
+      )
       if (!error) state.seats = new Map(data.map((r) => [seatKey(r.event_id, r.date, r.time), r.taken as number]))
       break
     }
     case 'candidates': {
-      const { data, error } = await supabase.from('candidates').select('email, name, phone, university, major, created_at')
+      const { data, error } = await everyRow((from, to) =>
+        supabase.from('candidates').select('email, name, phone, university, major, created_at').order('email').range(from, to),
+      )
       if (!error) {
         state.candidates = data
           .map((r) => ({ email: r.email, name: r.name, phone: r.phone, university: r.university, major: r.major, createdAt: ms(r.created_at) }))
@@ -271,8 +290,15 @@ async function load(t: Table) {
       break
     }
     case 'reviews': {
-      // stores(...) is the shop of a pass; only staff can read the shop list, so a candidate gets null there
-      const { data, error } = await supabase.from('reviews').select('email, result, reason, reviewed_at, store_id, stores(name, bu)')
+      // a candidate reads only the result, from a table of its own: the reason and the shop are for HR
+      if (area === 'candidate') {
+        const { data, error } = await supabase.from('review_results').select('email, result, reviewed_at')
+        if (!error) state.reviews = new Map(data.map((r) => [r.email, { result: r.result as Result, reason: '', reviewedAt: ms(r.reviewed_at) }]))
+        break
+      }
+      const { data, error } = await everyRow((from, to) =>
+        supabase.from('reviews').select('email, result, reason, reviewed_at, store_id, stores(name, bu)').order('email').range(from, to),
+      )
       if (!error) {
         state.reviews = new Map(
           data.map((r) => {
@@ -285,12 +311,12 @@ async function load(t: Table) {
       break
     }
     case 'bookings': {
-      const { data, error } = await supabase.from('bookings').select('*')
+      const { data, error } = await everyRow((from, to) => supabase.from('bookings').select('*').order('email').range(from, to))
       if (!error) state.bookings = (data as BookingRow[]).map(toBooking).sort((a, b) => a.bookedAt - b.bookedAt)
       break
     }
     case 'applications': {
-      const { data, error } = await supabase.from('applications').select('email, data')
+      const { data, error } = await everyRow((from, to) => supabase.from('applications').select('email, data').order('email').range(from, to))
       if (!error) state.applications = data.map((r) => ({ ...(r.data as Application), email: r.email }))
       break
     }
@@ -311,7 +337,9 @@ async function load(t: Table) {
       break
     }
     case 'event_interviewers': {
-      const { data, error } = await supabase.from('event_interviewers').select('event_id, staff_id')
+      const { data, error } = await everyRow((from, to) =>
+        supabase.from('event_interviewers').select('event_id, staff_id').order('event_id').order('staff_id').range(from, to),
+      )
       if (!error) {
         const m = new Map<string, string[]>()
         for (const r of data) m.set(r.event_id, [...(m.get(r.event_id) ?? []), r.staff_id])
@@ -356,6 +384,8 @@ function listen() {
   if (channel) void supabase.removeChannel(channel)
   channel = supabase.channel(`store-${state.userId ?? 'guest'}-${Date.now()}`)
   for (const t of ALL) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => queue(t))
+  // where a candidate's result comes from (see load)
+  if (area === 'candidate') channel.on('postgres_changes', { event: '*', schema: 'public', table: 'review_results' }, () => queue('reviews'))
   channel.subscribe()
 }
 
@@ -672,7 +702,7 @@ export async function checkRoster(): Promise<RosterCheck> {
 
 export { sameRegion }
 
-export type BookError = 'full' | 'closed' | 'locked' | 'failed' | 'region' | 'rejected' | 'unchecked'
+export type BookError = 'full' | 'closed' | 'locked' | 'failed' | 'region' | 'rejected' | 'unchecked' | 'day'
 
 /** a candidate books (or moves) their own queue. The server checks the seat is still free and the applicant sheet. */
 export async function saveBooking(b: Booking): Promise<BookError | null> {
@@ -688,7 +718,8 @@ export async function saveBooking(b: Booking): Promise<BookError | null> {
       p_note: b.note,
     })
     if (error) {
-      await reload(['slot_usage', 'bookings'])
+      await reload(['slot_usage', 'bookings', 'events'])
+      if (error.message.includes('day_closed')) return 'day'
       return error.message.includes('slot_full')
         ? 'full'
         : error.message.includes('event_closed')
@@ -820,12 +851,16 @@ export const resultVisibleTo = (ev: Pick<EventDef, 'announceAt'> | undefined, b:
 
 export const findStaff = (username: string) => state.staff.find((s) => same(s.username, username))
 
-export type StaffError = 'exists' | 'last_admin' | 'self' | 'forbidden' | 'invalid' | 'network' | 'failed'
+export type StaffError = 'signed_out' | 'missing' | 'exists' | 'last_admin' | 'self' | 'forbidden' | 'invalid' | 'network' | 'failed'
+
+/** what the staff-admin function can answer that the screens have words for */
+const STAFF_ANSWERS: string[] = ['missing', 'exists', 'last_admin', 'self', 'forbidden', 'invalid'] satisfies StaffError[]
 
 async function staffAdmin(body: Record<string, unknown>): Promise<StaffError | null> {
   const { data, error } = await supabase.functions.invoke('staff-admin', { body })
   if (error) return 'network'
-  if (!data?.ok) return (data?.error as StaffError) ?? 'failed'
+  if (data?.error === 'unauthorized') return 'signed_out'
+  if (!data?.ok) return STAFF_ANSWERS.includes(data?.error) ? (data.error as StaffError) : 'failed'
   await reload(['staff'])
   return null
 }

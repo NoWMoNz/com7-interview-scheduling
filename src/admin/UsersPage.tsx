@@ -21,6 +21,8 @@ const ROLES: Role[] = ['admin', 'manager']
 const USERNAME_RE = /^[a-z0-9._-]{2,30}$/i
 
 const STAFF_ERROR: Record<StaffError, string> = {
+  signed_out: 'หมดเวลาเข้าสู่ระบบแล้ว ออกจากระบบแล้วเข้าใหม่อีกครั้ง',
+  missing: 'ไม่พบบัญชีนี้แล้ว อาจถูกลบไปก่อนหน้านี้',
   exists: 'ชื่อผู้ใช้นี้มีอยู่แล้ว',
   last_admin: 'ต้องมีแอดมินอย่างน้อย 1 คน',
   self: 'ลบบัญชีที่กำลังใช้อยู่ไม่ได้',

@@ -18,6 +18,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ROLES = ['admin', 'manager']
 const staffEmail = (username: string) => `${username}@staff.internal`
 const str = (v: unknown, max = 120) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+/** Auth refuses passwords under 6 characters and staff may use 5: the database stores it (see set_staff_password) */
+const setPassword = async (userId: string, password: string) => {
+  const { data, error } = await admin.rpc('set_staff_password', { p_user_id: userId, p_password: password })
+  if (error) console.error(error)
+  return !error && data === true
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -52,10 +58,11 @@ Deno.serve(async (req) => {
     if (!USERNAME_RE.test(username) || !name || !ROLES.includes(role) || password.length < 5 || password.length > 72) return reply({ ok: false, error: 'invalid' })
     const { data: taken } = await admin.from('staff').select('user_id').eq('username', username).maybeSingle()
     if (taken) return reply({ ok: false, error: 'exists' })
-    const { data: created, error } = await admin.auth.admin.createUser({ email: staffEmail(username), password, email_confirm: true, user_metadata: { name } })
+    const { data: created, error } = await admin.auth.admin.createUser({ email: staffEmail(username), password: crypto.randomUUID(), email_confirm: true, user_metadata: { name } })
     if (error || !created.user) return reply({ ok: false, error: /already|registered|exists/i.test(error?.message ?? '') ? 'exists' : 'failed' })
     const { error: rowError } = await admin.from('staff').insert({ user_id: created.user.id, username, name, role, title, region, email: email || null })
-    if (rowError) {
+    // the account starts with a random password; the real one needs the staff row to be there
+    if (rowError || !(await setPassword(created.user.id, password))) {
       await admin.auth.admin.deleteUser(created.user.id)
       return reply({ ok: false, error: 'failed' })
     }
@@ -69,10 +76,7 @@ Deno.serve(async (req) => {
     if (!name || !ROLES.includes(role) || (password && (password.length < 5 || password.length > 72))) return reply({ ok: false, error: 'invalid' })
     // the last admin (or yourself) cannot be demoted, or nobody could manage users any more
     if (target.role === 'admin' && role !== 'admin' && (target.user_id === me.user_id || (await countAdmins()) <= 1)) return reply({ ok: false, error: 'last_admin' })
-    if (password) {
-      const { error } = await admin.auth.admin.updateUserById(target.user_id, { password })
-      if (error) return reply({ ok: false, error: 'failed' })
-    }
+    if (password && !(await setPassword(target.user_id, password))) return reply({ ok: false, error: 'failed' })
     const { error } = await admin.from('staff').update({ name, role, title, region, email: email || null }).eq('user_id', target.user_id)
     return reply(error ? { ok: false, error: 'failed' } : { ok: true })
   }

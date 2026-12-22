@@ -4,11 +4,10 @@ import { formatLong } from '../data'
 import { applicationGroups, type Application } from '../application'
 import type { EventDef } from '../events'
 import { parseKey, type Account, type Booking } from '../store'
+import { cell } from './csvCell'
 import { INTERVIEW_LABEL, RESULT_LABEL, formatStamp } from './labels'
 
 type Row = { a: Account; b?: Booking }
-
-const cell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
 
 /** one line per candidate: contact, interview, decision, then every answer of the application */
 export function candidatesCsv(rows: Row[], events: EventDef[], applications: Application[]): string {

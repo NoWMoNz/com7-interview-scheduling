@@ -39,8 +39,8 @@ export function hash(str: string) {
   return Math.abs(h >>> 0)
 }
 
-const TODAY = startOfDay(new Date())
-export const today = () => TODAY
+/** read fresh every time: pages stay open past midnight */
+export const today = () => startOfDay(new Date())
 
 export type DayStatus = 'open' | 'full' | 'closed'
 
