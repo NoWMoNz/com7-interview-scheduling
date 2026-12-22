@@ -92,6 +92,9 @@ const fromMin = (t: number) => `${pad(Math.floor(t / 60))}:${pad(t % 60)}`
 
 type GridParams = Pick<EventDef, 'dayStart' | 'dayEnd' | 'lunch' | 'minutes'>
 
+/** rest between one interview and the next, on top of the interview's own minutes */
+export const BREAK_MINUTES = 5
+
 /** the time grid of one interview day */
 export function timeGrid(ev: GridParams): Pick<Slot, 'time' | 'end' | 'queue' | 'period'>[] {
   const start = toMin(ev.dayStart)
@@ -107,7 +110,7 @@ export function timeGrid(ev: GridParams): Pick<Slot, 'time' | 'end' | 'queue' | 
       continue
     }
     out.push({ time: fromMin(t), end: fromMin(t + step), queue: out.length + 1, period: t < LUNCH_START ? 'morning' : 'afternoon' })
-    t += step
+    t += step + BREAK_MINUTES
   }
   return out
 }

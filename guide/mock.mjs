@@ -54,7 +54,7 @@ export function makeMock() {
   }
   // a few seats already taken, so the calendar and the queue list look lived-in
   const usage = []
-  for (const [k, t] of [[0, '09:00'], [0, '09:30'], [0, '10:00'], [1, '13:00'], [2, '09:00'], [2, '14:30']]) {
+  for (const [k, t] of [[0, '09:00'], [0, '09:35'], [0, '10:10'], [1, '13:00'], [2, '09:00'], [2, '14:45']]) {
     const d = addDays(start, k)
     usage.push({ event_id: 'ev-central', date: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, time: t, taken: 2 })
   }
@@ -114,6 +114,23 @@ export async function installMock(page, supabaseUrl, s) {
 
     if (p === '/functions/v1/roster-check') return json(route, { status: 'ok', region: '' })
     if (p === '/functions/v1/register') return json(route, { ok: true })
+    // the sign-up form's pre-fill: the demo candidate is "on HR's sheet"
+    if (p === '/functions/v1/roster-fill') {
+      const person = {
+        name: DEMO.name,
+        nickname: 'ชาย',
+        gender: 'ชาย',
+        birthdate: '2005-03-05',
+        address: '1 ถนนพหลโยธิน กรุงเทพมหานคร',
+        email: DEMO.email,
+        highestEducation: 'ปริญญาตรี',
+        studyYear: 'ปี 3',
+        institution: DEMO.university,
+        major: DEMO.major,
+        zones: 'กรุงเทพมหานคร นนทบุรี',
+      }
+      return json(route, { found: true, person })
+    }
     if (p.startsWith('/storage/v1/')) return json(route, { Key: 'resumes/demo.pdf' })
 
     if (p === '/rest/v1/rpc/book_slot') {

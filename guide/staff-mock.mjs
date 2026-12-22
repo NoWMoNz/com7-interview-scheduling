@@ -11,7 +11,6 @@ export const MANAGER = {
   password: 'demo1234',
   name: 'สมศักดิ์ ตั้งใจ',
   title: 'Area Sales Manager',
-  region: 'ภาคกลาง',
 }
 
 const PEOPLE = [
@@ -132,7 +131,8 @@ export function makeStaffMock(day) {
 
   return {
     signedIn: false,
-    email: null, // the interviewer's own email: empty at first, so the "ใส่อีเมล" prompt shows
+    email: null, // the interviewer's own email and region: empty at first, so the set-up dialog shows
+    region: '',
     events,
     bookings,
     candidates,
@@ -186,8 +186,9 @@ export async function installStaffMock(page, supabaseUrl, s) {
       s.signedIn = false
       return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
     }
-    if (p === '/rest/v1/rpc/set_my_email') {
+    if (p === '/rest/v1/rpc/set_my_profile') {
       s.email = req.postDataJSON().p_email
+      s.region = req.postDataJSON().p_regions.join(', ')
       return json(route, true)
     }
     if (p.startsWith('/storage/v1/')) return json(route, {})
@@ -212,9 +213,9 @@ export async function installStaffMock(page, supabaseUrl, s) {
       case 'slot_usage':
         return json(route, s.bookings.map((b) => ({ event_id: b.event_id, date: b.date, time: b.time, taken: 1 })))
       case 'staff':
-        return json(route, me ? [{ user_id: MANAGER.userId, username: MANAGER.username, name: MANAGER.name, role: 'manager', title: MANAGER.title, region: MANAGER.region, email: s.email, created_at: new Date().toISOString() }] : [])
+        return json(route, me ? [{ user_id: MANAGER.userId, username: MANAGER.username, name: MANAGER.name, role: 'manager', title: MANAGER.title, region: s.region, email: s.email, created_at: new Date().toISOString() }] : [])
       case 'event_interviewers':
-        return json(route, me ? [{ event_id: 'ev-central', staff_id: MANAGER.userId }] : [])
+        return json(route, me && s.region ? [{ event_id: 'ev-central', staff_id: MANAGER.userId }] : [])
       case 'candidates':
         return json(route, me ? s.candidates : [])
       case 'bookings':

@@ -10,6 +10,8 @@ import { LinksPage } from './LinksPage'
 import { UsersPage } from './UsersPage'
 import { EventsPage } from './EventsPage'
 import { EmailPrompt } from './EmailPrompt'
+import { ProfileSetup } from './ProfileSetup'
+import { myRegions } from '../regions'
 import { AnnouncePage } from './AnnouncePage'
 import { DashboardPage } from './DashboardPage'
 import { Mascot, type Coach } from './Mascot'
@@ -59,6 +61,8 @@ export function AdminApp() {
   const [preset, setPreset] = useState<Preset>({}) // filters the next page opens with (set by dashboard drill-downs)
   const [spot, setSpot] = useState<Spot | null>(null) // rows the helper sent the person to look at
   const [coach, setCoach] = useState<Coach | null>(null) // what the helper says on the how-to page
+  const [editProfile, setEditProfile] = useState(false) // an interviewer changing their email and regions
+  const closeProfile = useCallback(() => setEditProfile(false), [])
   const coachStep = useCallback((s: StaffSlide, i: number) => setCoach({ id: String(i), text: s.coach, face: s.helper, wave: s.wave }), [])
 
   /** one way to change page: the menu, the dashboard's marks and the helper all come through here */
@@ -109,10 +113,13 @@ export function AdminApp() {
 
   const logout = () => {
     setOpen(null)
+    setEditProfile(false)
     void signOut()
   }
 
-  // an interviewer works one region at a time: only the regions picked for them on the event page. The server
+  const regions = me.role === 'manager' ? myRegions(me, store.events, store.interviewers) : []
+
+  // an interviewer sees only their own regions: the ones they ticked, or HR picked on the event page. The server
   // already hides the rest of their data (see the interviewers_see_own_region migration); this keeps the lists to match.
   const mine =
     me.role === 'admin'
@@ -128,8 +135,8 @@ export function AdminApp() {
     <section className="adm-page">
       <div className="adm-panel">
         <div className="adm-empty">
-          <strong>ยังไม่ได้ถูกกำหนดภาค</strong>
-          <span>แอดมินเลือกผู้สัมภาษณ์ของแต่ละภาคได้ที่หน้าอีเวนต์ เมื่อคุณถูกเพิ่มเข้าภาคไหน คิวและผู้สมัครของภาคนั้นจะขึ้นที่นี่</span>
+          <strong>ยังไม่มีอีเวนต์ของภาคคุณ</strong>
+          <span>เมื่อภาคที่คุณเลือกเปิดรับสมัคร คิวและผู้สมัครของภาคนั้นจะขึ้นที่นี่</span>
         </div>
       </div>
     </section>
@@ -179,6 +186,11 @@ export function AdminApp() {
               {me.title && ` · ${me.title}`}
             </small>
           </span>
+          {me.role === 'manager' && (
+            <button className="adm-me-out" onClick={() => setEditProfile(true)}>
+              อีเมลและภาค
+            </button>
+          )}
           <button className="adm-me-out" onClick={logout}>
             <IcLogout width={18} height={18} />
             ออกจากระบบ
@@ -249,7 +261,20 @@ export function AdminApp() {
       />
 
       <CandidateDrawer email={open} store={view} onClose={() => setOpen(null)} toast={toast} role={me.role} />
-      <EmailPrompt key={me.userId} needed={!me.email} toast={toast} />
+      {me.role === 'manager' ? (
+        <ProfileSetup
+          key={me.userId}
+          required={!me.email || regions.length === 0}
+          open={editProfile}
+          email={me.email ?? ''}
+          regions={regions}
+          onClose={closeProfile}
+          onLogout={logout}
+          toast={toast}
+        />
+      ) : (
+        <EmailPrompt key={me.userId} needed={!me.email} toast={toast} />
+      )}
       <Toasts items={toasts} />
     </div>
   )

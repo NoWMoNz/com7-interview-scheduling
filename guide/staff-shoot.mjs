@@ -56,14 +56,16 @@ await shot('s01-login', {
   submit: page.locator('.adm-login button[type=submit]'),
 })
 
-// 2 · first sign-in asks for a Google email
+// 2 · first sign-in asks for a Google email and the regions
 await page.locator('.adm-login button[type=submit]').click()
 await settle(2500)
 await page.locator('.adm-modal input[type=email]').fill('somsak.demo@gmail.com')
+await page.locator('.adm-modal .adm-chip', { hasText: 'ภาคกลาง' }).click()
+await page.mouse.move(5, 5)
 await shot('s02-email', {
-  input: page.locator('.adm-modal .adm-input'),
+  input: page.locator('.adm-modal label.adm-input'),
+  regions: page.locator('.adm-modal .adm-chips'),
   save: page.locator('.adm-modal button[type=submit]'),
-  later: page.locator('.adm-modal button[type=button]'),
 })
 await page.locator('.adm-modal button[type=submit]').click()
 await settle(1500)
@@ -96,19 +98,11 @@ await shot('s04-status', {
 await page.keyboard.press('Escape')
 await settle(400)
 
-// 5 · the helper's summary
-await page.locator('.mascot-hit').click()
-await settle(900)
-await shot('s05-helper', { card: page.locator('.mascot-card'), go: page.locator('.mascot-go') })
-await page.keyboard.press('Escape')
-await page.mouse.click(700, 120)
-await settle(600)
-
-// 6 · a candidate's details
+// 5 · a candidate's details
 await live.locator('.adm-q-who').click()
 await settle(1200)
 const drawer = page.locator('.adm-drawer')
-await shot('s06-drawer', {
+await shot('s05-drawer', {
   drawer,
   app: drawer.locator('.adm-sec').nth(2),
   files: drawer.locator('.adm-sec').nth(2).locator('.adm-save'),
@@ -117,7 +111,7 @@ await shot('s06-drawer', {
   interview: drawer.locator('.adm-sec').nth(3),
 })
 
-// 7 · the decision: pass, the shop ID, the reason, save
+// 6 · the decision: pass, the shop ID, the reason, save
 await drawer.getByRole('radio', { name: 'ผ่าน', exact: true }).click()
 await settle(500)
 await drawer.locator('.adm-shopbox input').fill('101')
@@ -128,7 +122,7 @@ await drawer.locator('.adm-drawer-in').evaluate((el) => el.scrollTo(0, el.scroll
 await page.locator('.adm-drawer').evaluate((el) => el.scrollTo(0, el.scrollHeight))
 await settle(600)
 const decide = drawer.locator('.adm-sec').nth(4)
-await shot('s07-decide', {
+await shot('s06-decide', {
   result: decide.locator('[role=radiogroup]'),
   shop: decide.locator('.adm-shop'),
   shopbox: decide.locator('.adm-shopbox'),
@@ -140,18 +134,6 @@ await drawer.locator('.btn-brand').last().click()
 await settle(600)
 await page.keyboard.press('Escape')
 await settle(800)
-
-// 8 · every candidate of the region
-await page.locator('.adm-nav-btn', { hasText: 'ผู้สมัคร' }).click()
-await settle(1200)
-await page.mouse.move(5, 5)
-await shot('s08-candidates', {
-  nav: page.locator('.adm-nav-btn', { hasText: 'ผู้สมัคร' }),
-  tools: page.locator('.adm-tools'),
-  chips: page.locator('.adm-chips'),
-  table: page.locator('.adm-panel').first(),
-  export: page.locator('.adm-head .adm-btn'),
-})
 
 writeFileSync(new URL('../src/admin/howto-shots.json', import.meta.url), JSON.stringify({ width: W, height: H, marks: marksOut }, null, 2) + '\n')
 // the page in the HR area shows them as WebP (1.5× the screen), the PNG cards too

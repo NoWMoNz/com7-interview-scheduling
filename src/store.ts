@@ -9,6 +9,8 @@ import { addDays, dateKey, interviewDateTime, startOfDay, today, type DayStatus,
 import type { Application } from './application'
 import { fromIso, interviewDays, slotsOfDay, type EventDef, type EventEdit, type EventInput } from './events'
 import { CANDIDATE_STORAGE_KEY, area, staffEmail, staffSideClient, supabase } from './supabase'
+import { hasRegion, sameRegion, splitRegions } from './regions'
+import type { Prefill } from './prefill'
 
 export type Result = 'pending' | 'pass' | 'fail'
 export type InterviewStatus = 'waiting' | 'done' | 'noshow'
@@ -431,6 +433,20 @@ async function callRegister(r: Registration, checkOnly: boolean): Promise<Regist
   }
 }
 
+export type PersonLookup = { status: 'found'; person: Prefill } | { status: 'none' } | { status: 'limited' } | { status: 'unavailable' }
+
+/** what HR's applicant sheet already has on this person; the server answers only when the phone matches the sheet too */
+export async function lookupPerson(nationalId: string, phone: string): Promise<PersonLookup> {
+  try {
+    const { data, error } = await supabase.functions.invoke('roster-fill', { body: { nationalId, phone } })
+    if (error || !data || data.unavailable) return { status: 'unavailable' }
+    if (data.found) return { status: 'found', person: data.person as Prefill }
+    return { status: data.limited ? 'limited' : 'none' }
+  } catch {
+    return { status: 'unavailable' }
+  }
+}
+
 /** asks before the long application: is the email free, and may this national ID apply (applicant sheet)? */
 export const precheckRegistration = (r: Registration) => callRegister(r, true)
 
@@ -654,11 +670,7 @@ export async function checkRoster(): Promise<RosterCheck> {
   }
 }
 
-/** region names compare without spaces or zero-width characters (same rule as region_key() in the database) */
-export const sameRegion = (a: string, b: string) => {
-  const k = (s: string) => s.replace(/[\s\u200b-\u200d\ufeff]/g, '')
-  return k(a) === k(b)
-}
+export { sameRegion }
 
 export type BookError = 'full' | 'closed' | 'locked' | 'failed' | 'region' | 'rejected' | 'unchecked'
 
@@ -831,13 +843,35 @@ export async function setMyEmail(email: string): Promise<'invalid' | 'network' |
   return null
 }
 
-/** an interviewer joins the interviews of the events named after their region (HR can still take them off an event) */
+/** an interviewer saves their own invitation email and regions: they join those regions' events and leave the others */
+export async function setMyProfile(email: string, regions: string[]): Promise<'invalid' | 'network' | null> {
+  try {
+    const { data, error } = await supabase.rpc('set_my_profile', { p_email: email, p_regions: regions })
+    if (error) return 'network'
+    if (!data) return 'invalid'
+  } catch {
+    return 'network'
+  }
+  await reload() // other regions' candidates and bookings may now be visible, or no longer be
+  return null
+}
+
+/** an interviewer joins the interviews of the events named after their regions (HR can still take them off an event) */
 async function joinRegionEvents(username: string) {
   const s = findStaff(username)
-  if (!s || s.role !== 'manager' || !s.region.trim()) return
+  if (!s || s.role !== 'manager') return
+  const regions = splitRegions(s.region)
   for (const ev of state.events) {
     const now = state.interviewers.get(ev.id) ?? []
-    if (same(ev.name, s.region) && !now.includes(s.userId)) await setInterviewers(ev.id, [...now, s.userId])
+    if (hasRegion(regions, ev.name) && !now.includes(s.userId)) await setInterviewers(ev.id, [...now, s.userId])
+  }
+}
+
+/** a region HR unticks on the user page takes the interviewer off that region's events */
+async function leaveRegionEvents(userId: string, dropped: string[]) {
+  for (const ev of state.events) {
+    const now = state.interviewers.get(ev.id) ?? []
+    if (hasRegion(dropped, ev.name) && now.includes(userId)) await setInterviewers(ev.id, now.filter((id) => id !== userId))
   }
 }
 
@@ -851,7 +885,13 @@ export async function updateStaff(username: string, patch: Pick<Staff, 'name' | 
   const before = findStaff(username)
   const problem = await staffAdmin({ action: 'update', username, ...patch })
   // only when the region (or the role) was changed here: someone HR took off an event stays off
-  if (!problem && (!same(before?.region ?? '', patch.region) || before?.role !== patch.role)) await joinRegionEvents(username)
+  if (!problem && (!same(before?.region ?? '', patch.region) || before?.role !== patch.role)) {
+    if (before && patch.role === 'manager') {
+      const kept = splitRegions(patch.region)
+      await leaveRegionEvents(before.userId, splitRegions(before.region).filter((r) => !hasRegion(kept, r)))
+    }
+    await joinRegionEvents(username)
+  }
   return problem
 }
 

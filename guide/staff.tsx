@@ -17,15 +17,14 @@ import { ADMIN_URL, SHOT_W, SITE, STAFF_SLIDES, shotMarks, type StaffSlide, type
 
 type Page = { kind: 'cover' } | ({ kind: 'step' } & StaffSlide)
 
-const STEPS = ['เข้าสู่ระบบ', 'ใส่อีเมลรับนัดสัมภาษณ์', 'ดูคิวสัมภาษณ์', 'เข้าห้อง Meet และอัปเดตสถานะ', 'ดูข้อมูลผู้สมัคร', 'บันทึกผลพิจารณา']
+const STEPS = STAFF_SLIDES.map((s) => (s.title ? `${s.title} ${s.hl}` : s.hl))
 
 const PAGES: Page[] = [{ kind: 'cover' }, ...STAFF_SLIDES.map((s) => ({ kind: 'step' as const, ...s }))]
 
 const W = 1920
 const H = 1080
-/** the browser window fits in this box */
-const MAX_W = 1120
-const MAX_H = 780
+/** the browser window fits in this box: narrower beside a step's notes, wider under a heading on its own */
+const BOX = { side: { w: 1120, h: 780 }, full: { w: 1400, h: 690 } }
 
 function Head({ n }: { n: number }) {
   return (
@@ -49,7 +48,8 @@ function Foot() {
 }
 
 function Browser({ s }: { s: StaffSlide }) {
-  const k = Math.min(MAX_W / s.crop.w, MAX_H / s.crop.h)
+  const box = s.tips ? BOX.side : BOX.full
+  const k = Math.min(box.w / s.crop.w, box.h / s.crop.h)
   const w = Math.round(s.crop.w * k)
   const h = Math.round(s.crop.h * k)
   const marks = shotMarks(s.shot)
@@ -142,10 +142,10 @@ function PageView({ page, n }: { page: Page; n: number }) {
       <Head n={n} />
       {page.kind === 'cover' && <Cover />}
       {page.kind === 'step' && (
-        <div className="s-body">
+        <div className={`s-body${page.tips ? '' : ' full'}`}>
           <div className="s-side">
             <div className="g-title">
-              <span className="g-step">{typeof page.step === 'number' ? `ขั้นที่ ${page.step}` : page.step}</span>
+              <span className="g-step">ขั้นที่ {page.step}</span>
               <h1>
                 {page.title && `${page.title} `}
                 <span className="hl">
@@ -153,9 +153,8 @@ function PageView({ page, n }: { page: Page; n: number }) {
                   <span className="hl-text">{page.hl}</span>
                 </span>
               </h1>
-              <p>{page.lead}</p>
             </div>
-            <Tips tips={page.tips} />
+            {page.tips && <Tips tips={page.tips} />}
             <div className="s-ill">
               <Illustration mood={page.mood} say={page.say} suit />
             </div>

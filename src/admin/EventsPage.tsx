@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { addDays, dateKey, formatShort, today } from '../data'
-import { formatRange, fromIso, rangeDays, sizeOf, toIso, validateEvent, type EventDef, type EventInput } from '../events'
+import { BREAK_MINUTES, formatRange, fromIso, rangeDays, sizeOf, toIso, validateEvent, type EventDef, type EventInput } from '../events'
 import { createEvent, editEvent, removeEvent, setInterviewers, useStore, type Staff } from '../store'
 import { Confirm } from './Confirm'
 import { IcClose, IcEdit, IcPlus, IcTrash } from './icons'
@@ -10,6 +10,7 @@ import type { Spot } from './insights'
 import { REGIONS, formatStamp } from './labels'
 import { InterviewerPicker } from './InterviewerPicker'
 import { AdmDate, AdmSuggest, AdmTime } from './Pickers'
+import { hasRegion, splitRegions } from '../regions'
 
 type Props = {
   store: ReturnType<typeof useStore>
@@ -329,8 +330,8 @@ function EventForm({
 
   useEffect(() => first.current?.focus(), [])
 
-  // the interviewers whose region is this event's name
-  const regionMates = (name: string) => staff.filter((s) => s.role === 'manager' && s.region && s.region.trim() === name.trim()).map((s) => s.userId)
+  // the interviewers who have this event's name among their regions
+  const regionMates = (name: string) => staff.filter((s) => s.role === 'manager' && hasRegion(splitRegions(s.region), name)).map((s) => s.userId)
   // a new event starts with its region's interviewers until HR changes the list by hand
   const pickedByHand = useRef(false)
 
@@ -446,7 +447,7 @@ function EventForm({
 
           <p className={`adm-preview ${size.perDay > 0 && size.days > 0 ? '' : 'off'}`} aria-live="polite">
             {size.perDay > 0 && size.days > 0
-              ? `ระบบจะสร้าง ${size.perDay} คิวต่อวัน · ${size.days} วันสัมภาษณ์ · รวม ${size.seats} ที่นั่ง`
+              ? `ระบบจะสร้าง ${size.perDay} คิวต่อวัน (พักระหว่างคิว ${BREAK_MINUTES} นาที) ·${size.days} วันสัมภาษณ์ · รวม ${size.seats} ที่นั่ง`
               : 'กรอกวันและเวลาให้ครบ แล้วระบบจะบอกว่าสร้างได้กี่คิว'}
           </p>
         </fieldset>

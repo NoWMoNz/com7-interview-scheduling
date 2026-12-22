@@ -3676,3 +3676,18 @@ button:disabled {
     font-size: 15px;
   }
 }
+
+/* ---- sign up: what the search of the applicant sheet found, under the two fields it needs ---- */
+.reg-lookup {
+  margin: -4px 0 0;
+  color: var(--on-dark-2);
+  font-size: 14px;
+}
+
+.reg-lookup:empty {
+  display: none;
+}
+
+.reg-lookup.found {
+  color: var(--brand);
+}

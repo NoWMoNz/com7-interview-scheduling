@@ -60,8 +60,12 @@ await shot('01-login', card, { register: page.getByRole('button', { name: 'ส�
 await page.getByRole('button', { name: 'สมัครสมาชิก' }).click()
 await settle()
 const fields = page.locator('form.register .field input')
-const values = [DEMO.name, '1103701234567', '081-234-5678', DEMO.email, DEMO.password, DEMO.password]
-for (let i = 0; i < values.length; i++) await fields.nth(i).fill(values[i])
+// ID and phone first: the sheet then fills name and email
+await fields.nth(0).fill('1103701234567')
+await fields.nth(1).fill('081-234-5678')
+await page.locator('.reg-lookup.found').waitFor()
+await fields.nth(4).fill(DEMO.password)
+await fields.nth(5).fill(DEMO.password)
 await settle(500)
 await shot('02-register', card, { next: page.locator('form.register button[type=submit]') })
 

@@ -15,7 +15,7 @@ export function EventSelect({
 }) {
   const options = useMemo<DropdownOption[]>(
     () => [
-      { value: 'all', label: 'ทุกอีเวนต์', hint: `${events.length} อีเวนต์` },
+      { value: 'all', label: 'อีเวนต์ทั้งหมด', hint: `${events.length} อีเวนต์` },
       ...events.map((ev) => ({
         value: ev.id,
         label: ev.name,

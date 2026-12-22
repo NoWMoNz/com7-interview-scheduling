@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
   const name = str(body.name)
   const title = str(body.title)
   const role = typeof body.role === 'string' ? body.role : ''
-  const region = str(body.region, 60)
+  const region = str(body.region, 300) // several regions, separated by commas
   // where interview invitations go; empty clears it
   const email = str(body.email, 120).toLowerCase()
   if (email && !EMAIL_RE.test(email)) return reply({ ok: false, error: 'invalid' })

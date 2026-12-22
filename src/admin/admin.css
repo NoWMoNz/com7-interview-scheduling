@@ -2823,6 +2823,18 @@
   box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.35);
 }
 
+.adm-modal.wide {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.adm-modal.wide .adm-modal-body {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+
 .adm-modal h2 {
   margin: 0;
   font-family: var(--display);
@@ -4636,191 +4648,213 @@ button.ranked-name.link:hover {
 }
 
 /* ------------------------------------------------------------ วิธีใช้งาน (HowToPage.tsx) */
-/* text on the left, a browser window on the right that zooms in to the part each step is about */
+/* read top to bottom: the steps across the top, the real page under them, then the two buttons */
 
-.adm-howto-top {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-bottom: 24px;
-}
-
-.adm-howto-step {
-  display: inline-grid;
-  overflow: hidden;
-  padding: 5px 18px;
-  border-radius: 999px;
-  background: var(--rail-bg);
-  color: #fff;
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 15px;
-  white-space: nowrap;
-}
-
-.adm-howto-step > span {
-  grid-area: 1 / 1;
-}
-
-.adm-howto-dots {
-  display: flex;
-  gap: 2px;
-  margin: 0 0 0 auto;
+.adm-howto-line {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0 0 18px;
   padding: 0;
   list-style: none;
 }
 
-.adm-howto-dots button {
+.adm-howto-line > li {
   position: relative;
-  display: block;
-  width: 22px;
-  height: 22px;
-  padding: 0;
+}
+
+/* the track from the station before */
+.adm-howto-line > li:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 17px;
+  right: calc(50% + 26px);
+  left: calc(-50% + 26px);
+  height: 3px;
+  border-radius: 3px;
+  background: var(--track-dash);
+  transition: background-color 0.3s;
+}
+
+.adm-howto-line > li.done::before,
+.adm-howto-line > li.on::before {
+  background: var(--track);
+}
+
+.adm-howto-line button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 6px;
   border: 0;
   background: none;
+  color: var(--a-ink-2);
+  text-align: center;
   cursor: pointer;
 }
 
-.adm-howto-dots button::before {
-  content: '';
-  position: absolute;
-  inset: 7px;
-  border-radius: 50%;
-  background: var(--track-dash);
-  transition: background-color 0.25s;
-}
-
-.adm-howto-dots button.done::before {
-  background: #9edb8b;
-}
-
-.adm-howto-dots button:hover::before {
-  background: var(--node-off);
-}
-
-.adm-howto-dot-on {
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: var(--track);
-  box-shadow: 0 0 0 4px rgba(88, 186, 71, 0.22);
-}
-
-.adm-howto-count {
-  padding: 4px 14px;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--a-ink-2);
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 14px;
-  box-shadow: var(--shadow);
-}
-
-.adm-howto-body {
-  display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-  gap: 40px;
-  align-items: stretch;
-}
-
-.adm-howto-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.adm-howto-text h2 {
-  margin: 0;
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 30px;
-  line-height: 1.3;
-}
-
-/* the key words get the same hand-drawn brush as the applicant page headline, drawn behind the text */
-.adm-howto-hl {
-  position: relative;
-  display: inline-block;
-  padding: 0 4px;
-  isolation: isolate;
-}
-
-.adm-howto-hl::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 46%;
-  right: -3px;
-  bottom: -2%;
-  left: -3px;
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 26' preserveAspectRatio='none'><path fill='%239EDB8B' d='M0 9Q4 2 14 4L62 1 122 3 182 0Q197 2 200 9L198 17Q200 23 192 25L132 22 72 26 10 23Q2 22 0 17Z'/></svg>")
-    center / 100% 100% no-repeat;
-}
-
-.adm-howto-lead {
-  margin: 8px 0 0;
-  color: var(--a-ink-2);
-  font-size: 16px;
-}
-
-.adm-howto-tips {
-  display: grid;
-  gap: 20px;
-  margin: 28px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.adm-howto-tips li {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-
-.adm-howto-n {
+.adm-howto-node {
   display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
+  border: 2px solid var(--line-2);
   border-radius: 50%;
-  background: var(--track);
-  color: #fff;
+  background: #fff;
   font-family: var(--display);
   font-weight: 600;
-  font-size: 16px;
+  font-size: 15px;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+
+.adm-howto-line button:hover .adm-howto-node {
+  border-color: var(--track);
+}
+
+.adm-howto-line .done .adm-howto-node {
+  border-color: var(--track);
+  background: var(--track);
+  color: #fff;
+}
+
+.adm-howto-line .on .adm-howto-node {
+  border-color: var(--track);
+  background: var(--rail-bg);
+  box-shadow: 0 0 0 5px rgba(88, 186, 71, 0.22);
+  color: #fff;
+}
+
+.adm-howto-name {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.adm-howto-line button:hover .adm-howto-name,
+.adm-howto-line .on .adm-howto-name {
+  color: var(--a-ink);
+}
+
+.adm-howto-line .on .adm-howto-name {
+  font-weight: 600;
+}
+
+/* on a narrow screen only the step on screen is named, under the row of numbers */
+.adm-howto-now {
+  display: none;
+  margin: 0 0 16px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+  text-align: center;
+}
+
+.adm-howto-stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 28px;
+}
+
+.adm-howto-shot {
+  flex: 0 1 auto;
+  /* as big as the page allows while the whole picture and the two buttons still fit on the screen */
+  width: max(760px, calc((100dvh - 262px) * 1.6));
+  min-width: 0;
+  max-width: 100%;
+}
+
+.adm-howto-more {
+  flex: none;
+  width: 280px;
+}
+
+.adm-howto-tips {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .adm-howto-tips b {
   display: block;
-  padding-top: 3px;
   font-family: var(--display);
   font-weight: 500;
-  font-size: 17px;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
-.adm-howto-tips li span:not(.adm-howto-n) {
+.adm-howto-tips span {
   display: block;
-  margin-top: 2px;
   color: var(--a-ink-2);
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
+/* the two buttons are one pair: same height, width and shape */
 .adm-howto-actions {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 12px;
-  margin-top: auto;
-  padding-top: 28px;
+  margin-top: 4px;
+  padding: 10px 0;
+  background: linear-gradient(to top, var(--ground) 72%, transparent);
+}
+
+/* less empty room around the guide than other pages, so more of the picture fits */
+.adm-main:has(.adm-howto) {
+  padding: 16px 32px 0;
+}
+
+.adm-howto .adm-head {
+  margin-bottom: 10px;
+}
+
+.adm-howto .adm-head h1 {
+  font-size: 28px;
+}
+
+/* the helper says her line, then tucks it away so it does not sit on the picture */
+body:has(.adm-howto) .mascot-coach {
+  animation: adm-coach-away 0.4s 4s forwards;
+}
+
+@keyframes adm-coach-away {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.adm-howto .adm-howto-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 176px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.adm-howto .adm-howto-actions > button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .adm-howto-win {
   overflow: hidden;
-  align-self: start;
   border-radius: 16px;
   background: #fff;
   box-shadow: var(--shadow), 0 0 0 1px var(--line);
@@ -4950,32 +4984,44 @@ button.ranked-name.link:hover {
 }
 
 @media (max-width: 1100px) {
-  .adm-howto-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
+  .adm-howto-stage {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .adm-howto-win {
-    order: -1;
+  .adm-howto-shot,
+  .adm-howto-more {
+    width: 100%;
+  }
+}
+
+@media (max-width: 800px) {
+  .adm-howto-line {
+    margin-bottom: 14px;
   }
 
-  .adm-howto-text {
-    min-height: 0;
+  .adm-howto-name {
+    display: none;
+  }
+
+  .adm-howto-line > li:not(:first-child)::before {
+    right: calc(50% + 19px);
+    left: calc(-50% + 19px);
+  }
+
+  .adm-howto-now {
+    display: block;
+  }
+
+  .adm-howto .adm-howto-actions > button {
+    flex: 1;
+    min-width: 0;
   }
 }
 
 @media (max-width: 640px) {
-  .adm-howto-count {
-    display: none;
-  }
-
   .adm-howto-tag {
     font-size: 11px;
     padding: 2px 7px;
   }
-}
-
-/* the key words stay on one line: the title wraps before them, not inside a word */
-.adm-howto-hl {
-  white-space: nowrap;
 }
