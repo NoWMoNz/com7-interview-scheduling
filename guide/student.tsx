@@ -22,7 +22,7 @@ type Phone = { shot: ShotName; top: number; rings: { mark: string; label: string
 type Tip = { b: string; t?: string }
 type Page =
   | { kind: 'cover' }
-  | { kind: 'one'; step: number; title: string; hl: string; lead: string; phone: Phone; tips: Tip[]; mood: Mood; say: string; suit?: boolean }
+  | { kind: 'one'; step: number; title: string; hl: string; lead: string; phone: Phone; tips: Tip[]; mood: Mood; say: string }
   | { kind: 'two'; step: number | string; title: string; hl: string; lead: string; phones: [Phone, Phone]; captions: [string, string]; tips: Tip[] }
 
 const STEPS = ['สมัครสมาชิก', 'กรอกใบสมัคร', 'เลือกภาค', 'เลือกวันและเวลา', 'ยืนยันการจอง', 'เข้าสัมภาษณ์ทาง Google Meet']
@@ -108,7 +108,6 @@ const PAGES: Page[] = [
     ],
     mood: 'excited',
     say: 'ตรวจก่อนกดนะ',
-    suit: true,
   },
   {
     kind: 'one',
@@ -124,7 +123,6 @@ const PAGES: Page[] = [
     ],
     mood: 'happy',
     say: 'เข้าก่อนเวลานะ',
-    suit: true,
   },
   {
     kind: 'two',
@@ -272,7 +270,7 @@ function PageView({ page, n }: { page: Page; n: number }) {
             <div className="g-side">
               <Tips tips={page.tips} />
               <div className="g-ill">
-                <Illustration mood={page.mood} say={page.say} suit={page.suit} />
+                <Illustration mood={page.mood} say={page.say} />
               </div>
             </div>
           </div>

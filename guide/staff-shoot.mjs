@@ -13,7 +13,7 @@ import { MANAGER, installStaffMock, makeStaffMock } from './staff-mock.mjs'
 
 const env = readFileSync(new URL('../.env', import.meta.url), 'utf8')
 const SUPA = /VITE_SUPABASE_URL=(\S+)/.exec(env)[1].replace(/\/$/, '')
-const APP = (process.env.APP_URL ?? 'http://localhost:5173/') + '?look=headphones,clip#/admin'
+const APP = (process.env.APP_URL ?? 'http://localhost:5173/') + '#/admin'
 const OUT = new URL('./shots-staff/', import.meta.url)
 mkdirSync(OUT, { recursive: true })
 

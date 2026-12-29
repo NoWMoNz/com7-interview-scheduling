@@ -596,7 +596,7 @@ export default function App() {
           ? 'คิวของคุณ'
           : 'ใบสมัครพร้อมแล้ว!'
   const viewMood: Mood | null =
-    view === 'mine' ? mineMood : view === 'regions' ? 'welcome' : view === 'faq' ? 'curious' : view === 'howto' ? SLIDES[howto].mood : null
+    view === 'mine' ? mineMood : view === 'regions' ? 'pick' : view === 'faq' ? 'curious' : view === 'howto' ? SLIDES[howto].mood : null
   const mood: Mood = viewMood ?? stepMood
   const say = view
     ? view === 'mine'
@@ -701,7 +701,6 @@ export default function App() {
           <Illustration
             mood={mood}
             say={say}
-            suit={view === 'howto' ? !!SLIDES[howto].suit : !view && (step === 4 || step === WAIT)}
             pickLabel={!view && step >= 2 && date ? formatShort(date) : undefined}
             pickSub={!view && step >= 2 && slot ? `${slot.time}–${slot.end} น.` : undefined}
           />

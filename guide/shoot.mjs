@@ -13,8 +13,7 @@ import { DEMO, installMock, makeMock } from './mock.mjs'
 
 const env = readFileSync(new URL('../.env', import.meta.url), 'utf8')
 const SUPA = /VITE_SUPABASE_URL=(\S+)/.exec(env)[1].replace(/\/$/, '')
-// one fixed look for the mascot (no seasonal hat), so every page of the guide matches whatever the date
-const APP = (process.env.APP_URL ?? 'http://localhost:5173/') + '?look=headphones,clip'
+const APP = (process.env.APP_URL ?? 'http://localhost:5173/')
 const OUT = new URL('./shots/', import.meta.url)
 mkdirSync(OUT, { recursive: true })
 

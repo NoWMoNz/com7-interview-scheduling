@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { AnimatePresence, motion, useAnimationControls, useDragControls, useMotionValue } from 'framer-motion'
+import { AnimatePresence, motion, useAnimationControls, useDragControls, useMotionValue, useSpring } from 'framer-motion'
 import { Chevron } from '../components/icons'
-import { BLUSH, CLOUD, HAIR, LIP, MOLE, MOUTH_DARK, NOSE, PRINT, PRINT_GOLD, SKIN_SHADE, STAR, TEE, TEE_EDGE, Accessories, FaceShape, HairBack, HairFront } from '../components/character'
-import { LOOK } from '../components/look'
+import { poseUrl, preloadPoses, type Pose } from '../components/poses'
 import type { Role, useStore } from '../store'
 import { ATTENTION, URGENT, buildInsights, type AdminPage, type GoOpts, type Insight } from './insights'
 import './mascot.css'
@@ -10,33 +9,23 @@ import './mascot.css'
 // A small helper that watches the store and says what matters most. Drag her anywhere, poke her,
 // double-click to tickle; click to open the summary.
 
-type Mood = 'idle' | 'alert' | 'happy' | 'lifted' | 'giggle' | 'sleepy'
+type Mood = 'idle' | 'alert' | 'happy' | 'lifted' | 'giggle' | 'sleepy' | 'coach' | 'wave'
 
-type Face = {
-  browL: string
-  browR: string
-  mouth: string
-  mouthOpen: 'none' | 'o' | 'smile'
-  cheeks: number
-  eyes: 'open' | 'happy' | 'sleepy'
-  eyeScale: number
-  tilt: number
-}
-
-const FACES: Record<Mood, Face> = {
-  idle: { browL: 'M40 44 q9 -5 17 -1', browR: 'M63 43 q9 -4 17 1', mouth: 'M52 70 Q60 76 68 70', mouthOpen: 'none', cheeks: 0.5, eyes: 'open', eyeScale: 1, tilt: 0 },
-  alert: { browL: 'M40 41 q9 -7 17 -1', browR: 'M63 40 q9 -6 17 1', mouth: 'M56 72 Q60 70 64 72', mouthOpen: 'o', cheeks: 0, eyes: 'open', eyeScale: 1.2, tilt: -2 },
-  happy: { browL: 'M40 43 q9 -6 17 -1', browR: 'M63 42 q9 -5 17 1', mouth: 'M50 68 Q60 80 70 68', mouthOpen: 'none', cheeks: 1, eyes: 'happy', eyeScale: 1, tilt: 4 },
-  lifted: { browL: 'M40 40 q9 -7 17 0', browR: 'M63 40 q9 -7 17 0', mouth: 'M56 72 Q60 70 64 72', mouthOpen: 'o', cheeks: 0.2, eyes: 'open', eyeScale: 1.35, tilt: -8 },
-  giggle: { browL: 'M40 43 q9 -6 17 -1', browR: 'M63 42 q9 -5 17 1', mouth: 'M50 68 Q60 80 70 68', mouthOpen: 'smile', cheeks: 1, eyes: 'happy', eyeScale: 1, tilt: 6 },
-  sleepy: { browL: 'M40 46 q9 -2 17 0', browR: 'M63 46 q9 -2 17 0', mouth: 'M56 72 Q60 74 64 72', mouthOpen: 'none', cheeks: 0.3, eyes: 'sleepy', eyeScale: 1, tilt: 7 },
+const POSES: Record<Mood, Pose> = {
+  idle: 'clipboard',
+  alert: 'surprised',
+  happy: 'thumbs',
+  lifted: 'fists',
+  giggle: 'laugh',
+  sleepy: 'sleep',
+  coach: 'idea',
+  wave: 'wave',
 }
 
 const TICKLE = ['จั๊กจี้นะคะ!', 'ฮิ ๆ ๆ', 'ว้าย!', 'อย่าแกล้งสิคะ', 'หัวเราะจนผมยุ่งหมดแล้ว']
 const DROPS = ['ถึงแล้วค่ะ', 'ตรงนี้สบายดี', 'วางตรงนี้นะ', 'ที่ใหม่ ชอบเลย']
 const POKE_WHILE_OPEN = ['ว่าไงคะ', 'ยังอยู่นะคะ']
 
-const INK = '#22252B'
 const KEY = 'comm7.admin.mascot'
 
 type Saved = { x: number; y: number; hint: boolean }
@@ -69,6 +58,9 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
   const y = useMotionValue(initial.y)
   const controls = useDragControls()
   const body = useAnimationControls()
+  // she leans a little towards the pointer
+  const lean = useMotionValue(0)
+  const leaning = useSpring(lean, { stiffness: 120, damping: 16 })
   const boundsRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const dragged = useRef(false)
@@ -82,7 +74,6 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
   const [sleepy, setSleepy] = useState(false)
   const [quip, setQuip] = useState<string | null>(null)
   const [hint, setHint] = useState(initial.hint)
-  const [look, setLook] = useState({ x: 0, y: 0 })
   const [now, setNow] = useState(() => Date.now())
 
   // refresh the summary now and then (an interview starting or ending changes what matters)
@@ -97,7 +88,7 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
   const attention = items.filter((i) => i.weight >= ATTENTION).length
   const urgent = top.weight >= URGENT
 
-  // while she coaches she stays awake and wears the step's face
+  // while she coaches she stays awake and takes the step's pose
   const mood: Mood = lifted
     ? 'lifted'
     : giggling
@@ -105,13 +96,16 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
       : happy
         ? 'happy'
         : coach
-          ? (coach.face ?? 'idle')
+          ? coach.wave
+            ? 'wave'
+            : (coach.face ?? 'coach')
           : sleepy
             ? 'sleepy'
             : urgent
               ? 'alert'
               : 'idle'
-  const f = FACES[mood]
+
+  useEffect(() => preloadPoses(Object.values(POSES)), [])
 
   const wake = useCallback(() => {
     lastActive.current = Date.now()
@@ -135,7 +129,7 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
     [x, y],
   )
 
-  // eyes follow the pointer; she dozes off after a while without it
+  // she leans towards the pointer, and dozes off after a while without it
   useEffect(() => {
     let raf = 0
     lastActive.current = Date.now()
@@ -145,11 +139,7 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
         const r = rootRef.current?.getBoundingClientRect()
         if (!r) return
         const dx = e.clientX - (r.left + r.width / 2)
-        const dy = e.clientY - (r.top + r.height * 0.5)
-        const d = Math.hypot(dx, dy) || 1
-        const k = Math.min(1, d / 200)
-        const reach = LOOK.glasses ? 0.5 : 1 // behind the frames the eyes travel less, so the lashes never hit the rim
-        setLook({ x: (dx / d) * 3.4 * k * reach, y: (dy / d) * 2.6 * k * reach })
+        lean.set(Math.max(-1, Math.min(1, dx / 200)) * 4)
         wake()
       })
     }
@@ -164,7 +154,7 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('keydown', wake)
     }
-  }, [wake])
+  }, [wake, lean])
 
   // never leave her off-screen (a smaller window, or a position saved on a bigger one)
   useEffect(() => {
@@ -187,7 +177,7 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
     return () => window.removeEventListener('resize', fit)
   }, [x, y])
 
-  // a new step to coach: a little hop (a wave when the step is about her), eyes up towards the page,
+  // a new step to coach: a little hop (a wave when the step is about her), leaning towards the page,
   // and the bubble opens towards the middle of the screen
   const coachId = coach?.id
   const coachWave = !!coach?.wave
@@ -197,8 +187,8 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
     const h = r.left + r.width / 2 > window.innerWidth / 2 ? 'left' : 'right'
     const v = r.top + r.height / 2 > window.innerHeight / 2 ? 'up' : 'down'
     setSide({ h, v })
-    setLook({ x: h === 'left' ? -3 : 3, y: v === 'up' ? -2.2 : 2.2 })
-  }, [])
+    lean.set(h === 'left' ? -4 : 4)
+  }, [lean])
   const coached = useRef(false)
   useEffect(() => {
     if (!coachId) {
@@ -360,7 +350,22 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
             onDoubleClick={tickle}
             onKeyDown={nudge}
           >
-            <Portrait f={f} look={look} sleepy={mood === 'sleepy'} />
+            <span className="mascot-figure" aria-hidden>
+              <motion.span style={{ rotate: leaning, originY: 1 }}>
+                <AnimatePresence initial={false}>
+                  <motion.img
+                    key={POSES[mood]}
+                    src={poseUrl(POSES[mood])}
+                    alt=""
+                    draggable={false}
+                    style={{ originY: 1 }}
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1, transition: { opacity: { duration: 0.14 }, scale: { type: 'spring', stiffness: 440, damping: 17 } } }}
+                    exit={{ opacity: 0, transition: { delay: 0.08, duration: 0.12 } }}
+                  />
+                </AnimatePresence>
+              </motion.span>
+            </span>
           </button>
           {attention > 0 && !open && (
             <span className="mascot-badge" aria-hidden>
@@ -415,95 +420,5 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
         </AnimatePresence>
       </motion.div>
     </>
-  )
-}
-
-/** the same character as the applicant page, bust only, on a brand-green disc */
-function Portrait({ f, look, sleepy }: { f: Face; look: { x: number; y: number }; sleepy: boolean }) {
-  const spring = { type: 'spring', stiffness: 220, damping: 18 } as const
-  return (
-    <svg viewBox="0 0 120 120" className="mascot-svg" aria-hidden>
-      <defs>
-        <clipPath id="m-disc">
-          <circle cx="60" cy="70" r="50" />
-        </clipPath>
-      </defs>
-
-      <circle cx="60" cy="70" r="50" fill="#58BA47" stroke="#fff" strokeWidth="4" />
-
-      {/* white tee with the pink print */}
-      <g clipPath="url(#m-disc)">
-        <path d="M8 120 C10 100 30 92 60 90 C90 92 110 100 112 120 Z" fill={TEE} />
-        <g fill={PRINT}>
-          <path transform="translate(34 111) rotate(-14)" d={STAR} />
-          <path transform="translate(87 107) rotate(12) scale(.8)" d={STAR} fill={PRINT_GOLD} />
-          <path transform="translate(59.500 113.500)" d={CLOUD} />
-        </g>
-      </g>
-      <rect x="52" y="76" width="16" height="17" rx="4" fill={SKIN_SHADE} />
-      <path d="M48 92 Q60 107 72 92 Z" fill={SKIN_SHADE} />
-      <path d="M47.500 92.500 Q60 108 72.500 92.500" fill="none" stroke={TEE_EDGE} strokeWidth="1.600" strokeLinecap="round" />
-
-      <g style={{ transform: `rotate(${f.tilt}deg)`, transformOrigin: '60px 88px', transformBox: 'view-box', transition: 'transform .3s cubic-bezier(.22,1,.36,1)' }}>
-        <HairBack />
-
-        {/* face */}
-        <FaceShape />
-
-        <motion.path fill="none" stroke={HAIR} strokeWidth="1.300" strokeLinecap="round" initial={false} animate={{ d: f.browL }} transition={spring} />
-        <motion.path fill="none" stroke={HAIR} strokeWidth="1.300" strokeLinecap="round" initial={false} animate={{ d: f.browR }} transition={spring} />
-
-        {/* eyes follow the pointer; blink is a CSS loop */}
-        <g style={{ transform: `translate(${look.x}px, ${look.y}px)`, transition: 'transform .12s linear', opacity: f.eyes === 'open' ? 1 : 0 }}>
-          <g className="m-blink">
-            {[49, 71].map((cx) => (
-              <g key={cx} style={{ transform: `scale(${f.eyeScale})`, transformOrigin: `${cx}px 55px`, transition: 'transform .2s' }}>
-                <ellipse cx={cx} cy="55" rx="3.200" ry="3.800" fill={HAIR} />
-                <circle cx={cx + 1.200} cy="53.600" r="1.200" fill="#fff" />
-                <circle cx={cx - 1.100} cy="56.700" r=".6" fill="#fff" opacity=".8" />
-                <path d={`M${cx - 3.400} 53.200 Q${cx} 48.800 ${cx + 3.400} 53.200`} fill="none" stroke={HAIR} strokeWidth="1.100" strokeLinecap="round" />
-                <path d={cx < 60 ? `M${cx - 3.400} 53.200 Q${cx - 4.800} 52.900 ${cx - 5.700} 50.800` : `M${cx + 3.400} 53.200 Q${cx + 4.800} 52.900 ${cx + 5.700} 50.800`} fill="none" stroke={HAIR} strokeWidth=".9" strokeLinecap="round" />
-              </g>
-            ))}
-          </g>
-        </g>
-        <g fill="none" stroke={HAIR} strokeWidth="2" strokeLinecap="round" style={{ opacity: f.eyes === 'happy' ? 1 : 0, transition: 'opacity .15s' }}>
-          <path d="M43 57 q6 -8 12 0" />
-          <path d="M65 57 q6 -8 12 0" />
-        </g>
-        <g fill="none" stroke={HAIR} strokeWidth="2" strokeLinecap="round" style={{ opacity: f.eyes === 'sleepy' ? 1 : 0, transition: 'opacity .15s' }}>
-          <path d="M43 55 q6 4 12 0" />
-          <path d="M65 55 q6 4 12 0" />
-        </g>
-
-        <path d="M60 61 q-1.500 3 .8 3.800" stroke={NOSE} strokeWidth="1.100" strokeLinecap="round" fill="none" />
-        <g style={{ opacity: f.cheeks, transition: 'opacity .3s' }}>
-          <circle cx="41.500" cy="65.500" r="4.600" fill={BLUSH} opacity=".4" />
-          <circle cx="78.500" cy="65.500" r="4.600" fill={BLUSH} opacity=".4" />
-        </g>
-        <circle cx="46" cy="67.500" r=".95" fill={MOLE} />
-        <circle cx="43.500" cy="60.500" r=".65" fill={MOLE} />
-
-        <motion.path fill="none" stroke={LIP} strokeWidth="2" strokeLinecap="round" initial={false} animate={{ d: f.mouth, opacity: f.mouthOpen === 'none' ? 1 : 0 }} transition={spring} />
-        <g style={{ opacity: f.mouthOpen === 'o' ? 1 : 0, transition: 'opacity .15s' }}>
-          <ellipse cx="60" cy="72" rx="3.600" ry="4.600" fill={MOUTH_DARK} />
-        </g>
-        <g style={{ opacity: f.mouthOpen === 'smile' ? 1 : 0, transition: 'opacity .15s' }}>
-          <path d="M51 68 Q60 82 69 68 Q60 73 51 68Z" fill={MOUTH_DARK} />
-          <path d="M56 75.500 Q60 80 64 75.500 Q60 73.500 56 75.500Z" fill={BLUSH} />
-        </g>
-
-        {/* curtain bangs last, so they fall over the brows and cheeks */}
-        <HairFront />
-        <Accessories />
-      </g>
-
-      {sleepy && (
-        <g className="m-zz" fill={INK} fontFamily="Prompt, sans-serif" fontWeight="600">
-          <text x="92" y="30" fontSize="13">z</text>
-          <text x="101" y="20" fontSize="10">z</text>
-        </g>
-      )}
-    </svg>
   )
 }

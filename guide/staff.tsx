@@ -124,7 +124,7 @@ function Cover() {
       </div>
       <div className="s-cover-side">
         <div className="s-cover-ill">
-          <Illustration mood="wave" say="สวัสดีค่ะ!" suit />
+          <Illustration mood="wave" say="สวัสดีค่ะ!" />
         </div>
         <div className="g-cover-url">
           <small>เข้าใช้งานได้ที่</small>
@@ -156,7 +156,7 @@ function PageView({ page, n }: { page: Page; n: number }) {
             </div>
             {page.tips && <Tips tips={page.tips} />}
             <div className="s-ill">
-              <Illustration mood={page.mood} say={page.say} suit />
+              <Illustration mood={page.mood} say={page.say} />
             </div>
           </div>
           <div className="s-main">

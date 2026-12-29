@@ -1274,6 +1274,7 @@ button:disabled {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 
 .ill-frame {
@@ -1337,27 +1338,6 @@ button:disabled {
   font-size: 13px;
 }
 
-.mood-t {
-  transition: transform 0.7s cubic-bezier(0.34, 1.4, 0.64, 1);
-}
-
-.eye {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.clock-hand {
-  transform-box: view-box;
-  animation: tick 4s linear infinite;
-}
-
-.blink {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: blink 5.5s infinite;
-}
-
 /* ------------------------------------------------------------- toasts */
 
 .toasts {
@@ -1416,23 +1396,6 @@ button:disabled {
   100% {
     transform: scale(1.6);
     opacity: 0;
-  }
-}
-
-@keyframes blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  95% {
-    transform: scaleY(0.1);
-  }
-}
-
-@keyframes tick {
-  to {
-    transform: rotate(360deg);
   }
 }
 
@@ -1567,29 +1530,29 @@ button:disabled {
   }
 }
 
-/* poked: the head wobbles while she giggles */
+/* poked: she wobbles from side to side */
 @keyframes ill-wiggle {
   0%,
   100% {
-    transform: rotate(6deg);
+    transform: rotate(0deg);
   }
   20% {
-    transform: rotate(-9deg);
+    transform: rotate(-5deg);
   }
   40% {
-    transform: rotate(10deg);
+    transform: rotate(5deg);
   }
   60% {
-    transform: rotate(-7deg);
+    transform: rotate(-4deg);
   }
   80% {
-    transform: rotate(8deg);
+    transform: rotate(3deg);
   }
 }
 
 .ill-wiggle {
   animation: ill-wiggle 0.8s ease-in-out;
-  transform-origin: 200px 290px;
+  transform-origin: 200px 406px;
   transform-box: view-box;
 }
 

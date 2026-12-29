@@ -16,13 +16,13 @@ mkdirSync(OUT, { recursive: true })
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1, reducedMotion: 'reduce' })
-await page.goto(`${BASE}?page=1&look=headphones,clip`)
+await page.goto(`${BASE}?page=1`)
 await page.waitForLoadState('networkidle')
 const count = Number(await page.title())
 const only = process.argv[3] ? Number(process.argv[3]) : 0
 for (let i = 1; i <= count; i++) {
   if (only && i !== only) continue
-  await page.goto(`${BASE}?page=${i}&look=headphones,clip`)
+  await page.goto(`${BASE}?page=${i}`)
   await page.waitForLoadState('networkidle')
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(1500)

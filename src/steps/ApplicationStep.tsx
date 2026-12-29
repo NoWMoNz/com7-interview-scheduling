@@ -61,8 +61,8 @@ type FieldOpts = {
 const STAGES: Record<Group, Stage> = {
   job: { mood: 'browse', say: 'อยากทำงานที่ไหนคะ?' },
   personal: { mood: 'shy', say: 'อยากรู้เรื่องของคุณจัง' },
-  contact: { mood: 'focus', say: 'ขอช่องทางติดต่อด้วยนะ' },
-  education: { mood: 'think', say: 'ตอนนี้เรียนอะไรอยู่หรอคะ?' },
+  contact: { mood: 'contact', say: 'ขอช่องทางติดต่อด้วยนะ' },
+  education: { mood: 'study', say: 'ตอนนี้เรียนอะไรอยู่หรอคะ?' },
   resume: { mood: 'hope', say: 'ใกล้เสร็จแล้วนะ!' },
 }
 

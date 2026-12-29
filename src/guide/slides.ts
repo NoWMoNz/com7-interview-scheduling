@@ -14,7 +14,6 @@ export type Slide = {
   head: { lines: string[]; tail: string; hl: string }
   mood: Mood
   say: string
-  suit?: boolean
   shot: Shot
   /** where the phone screen starts on the screenshot (css px of a 390 px wide page) */
   top: number
@@ -56,7 +55,7 @@ export const SLIDES: Slide[] = [
   {
     title: 'เลือกวัน',
     head: { lines: ['เลือกวันสัมภาษณ์'], tail: '', hl: 'จากปฏิทิน' },
-    mood: 'curious',
+    mood: 'tip',
     say: 'จุดเขียวคือว่างนะ',
     shot: '05-date',
     top: 640,
@@ -87,7 +86,6 @@ export const SLIDES: Slide[] = [
     head: { lines: ['ตรวจรายละเอียด'], tail: 'แล้ว', hl: 'ยืนยันการจอง' },
     mood: 'excited',
     say: 'ตรวจก่อนกดนะ',
-    suit: true,
     shot: '07-confirm',
     top: 800,
     rings: [
@@ -105,7 +103,6 @@ export const SLIDES: Slide[] = [
     head: { lines: ['วันสัมภาษณ์'], tail: 'เข้าห้อง', hl: 'Google Meet' },
     mood: 'happy',
     say: 'เข้าก่อนเวลานะ',
-    suit: true,
     shot: '08-waiting',
     top: 540,
     rings: [
