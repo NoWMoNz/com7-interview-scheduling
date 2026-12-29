@@ -1,5 +1,5 @@
 // What matters right now, worked out from the same store the pages use. Pure: no storage, no React.
-// The mascot shows the top item; the rest are listed under it.
+// Ordered by importance. No page shows the list at the moment; the pages use the types here.
 
 import { dateKey, formatShort, interviewDateTime, startOfDay } from '../data'
 import { fromIso, sizeOf } from '../events'
@@ -49,9 +49,9 @@ type Store = ReturnType<typeof useStore>
 
 const LABEL: Record<Tone, string> = { now: 'ตอนนี้', warn: 'ควรทำ', info: 'ข้อมูล', ok: 'เรียบร้อย' }
 
-/** weight at or above this counts as something to do (the badge on the mascot counts these) */
+/** weight at or above this counts as something to do  */
 export const ATTENTION = 55
-/** weight at or above this makes her look alarmed */
+/** weight at or above this is urgent */
 export const URGENT = 80
 
 const mins = (m: number) => {

@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { contactEmail, realEmail } from './application'
+import { Com7Mark } from './components/Com7Mark'
 import { Header } from './components/Header'
 import { Headline } from './components/Headline'
-import { Illustration, type Mood, type Stage } from './components/Illustration'
 import { Timeline, type StepDef } from './components/Timeline'
 import { PhaseBar } from './components/PhaseBar'
 import { Toasts, type ToastItem } from './components/Toast'
@@ -100,9 +100,7 @@ export default function App() {
   // the waiting room is asking "cancel this queue?"
   const [cancelAsking, setCancelAsking] = useState(false)
   const [toasts, setToasts] = useState<ToastItem[]>([])
-  const [oops, setOops] = useState(false)
-  const [stage, setStage] = useState<Stage | null>(null) // the face for the part of the registration form being filled
-  const [entry, setEntry] = useState<{ mode: EntryMode; name: string }>({ mode: 'login', name: '' })
+  const [entry, setEntry] = useState<EntryMode>('login')
   // a page opened from the header, shown in place of the booking steps ('regions' is the list a visitor browses before signing in)
   const [panel, setPanel] = useState<Panel | null>(null)
   // the slide the how-to guide is on (kept while the guide is closed, so it reopens where it was left)
@@ -179,7 +177,6 @@ export default function App() {
     setDate(null)
     setSlot(null)
     setNote('')
-    setStage(null)
     setPanel(null)
     setStep(0)
     toast('ออกจากระบบแล้ว')
@@ -257,7 +254,7 @@ export default function App() {
     () => [
       {
         id: 'login',
-        title: 'เข้าสู่ระบบ',
+        title: 'เช็คผลสัมภาษณ์',
         summary: user ? `คุณ${user.name}` : undefined,
         content: (
           <LoginStep
@@ -265,15 +262,9 @@ export default function App() {
               setPanel('howto')
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
-            onModeChange={(mode, name) => setEntry({ mode, name })}
-            onMood={setStage}
-            onFail={() => {
-              setOops(true)
-              window.setTimeout(() => setOops(false), 2400)
-            }}
+            onModeChange={setEntry}
             onSuccess={(u) => {
               setUser(u)
-              setStage(null)
               // already booked? go straight back to the waiting room
               const land = landingFor(u.email)
               if (land) {
@@ -496,13 +487,6 @@ export default function App() {
   }
 
   const who = user?.name ?? ''
-  const resultHeadline =
-    result === 'pass'
-      ? { key: 'result-pass', lines: ['ขอแสดงความยินดี'], tail: `คุณ${who} `, hl: 'ผ่านการสัมภาษณ์' }
-      : result === 'fail'
-        ? { key: 'result-fail', lines: [`ขอบคุณคุณ${who} ที่มาสัมภาษณ์`], tail: 'ผลรอบนี้ ', hl: 'ยังไม่ผ่าน' }
-        : { key: 'result-wait', lines: [`ผลสัมภาษณ์ของคุณ${who}`], tail: 'อยู่ในสถานะ ', hl: 'รอพิจารณา' }
-
   // the waiting room after the interview, or after a missed one, or while it asks before cancelling
   const waitHeadline = askingCancel && date
     ? {
@@ -519,25 +503,17 @@ export default function App() {
 
   // a page opened from the header takes the place of the booking steps
   const view = (panel === 'mine' && !user) || (panel === 'regions' && user) ? null : panel
+  // the pages that announce a result are the dark card alone: no headline, no phase bar above it
+  const cardOnly = !view && (step === RESULT || (step === 0 && entry !== 'login' && entry !== 'profile'))
 
   // headline copy follows the candidate's progress
   const stepHeadline =
-    step === RESULT
-      ? resultHeadline
-      : step === WAIT && waitHeadline
-        ? waitHeadline
-        : step === 0
-      ? entry.mode === 'passed'
-        ? { key: 'screen-pass', lines: [`ยินดีด้วยคุณ${entry.name}`], tail: 'คุณผ่าน', hl: 'รอบที่ 1 แล้ว' }
-        : entry.mode === 'profile'
+    step === WAIT && waitHeadline
+      ? waitHeadline
+      : step === 0
+      ? entry === 'profile'
         ? { key: 'apply', lines: ['ตรวจใบสมัครให้ครบ'], tail: 'แล้วไป', hl: 'เลือกวันสัมภาษณ์' }
-        : entry.mode === 'waiting'
-          ? { key: 'screen-wait', lines: [`ผลสัมภาษณ์ของคุณ${entry.name}`], tail: 'รอบที่ 1 ', hl: 'รอพิจารณา' }
-          : entry.mode === 'failed'
-            ? { key: 'screen-fail', lines: [`ขอบคุณคุณ${entry.name} ที่มาสัมภาษณ์`], tail: 'รอบที่ 1 ', hl: 'ยังไม่ผ่าน' }
-            : entry.mode === 'contact'
-              ? { key: 'screen-contact', lines: [`คุณ${entry.name}`], tail: 'กรุณา', hl: 'ติดต่อ HR' }
-              : { key: 'login', lines: ['เข้าสู่ระบบเพื่อนัด'], tail: '', hl: 'สัมภาษณ์ฝึกงาน' }
+        : { key: 'login', lines: [], tail: '', hl: 'เช็คผลสัมภาษณ์' }
       : step === 1 || !event
         ? { key: 'pick', lines: [`สวัสดีคุณ${user?.name ?? ''} สนใจฝึกงานกับเรา`], tail: 'ใน', hl: 'ภาคไหนดี' }
         : step < WAIT || !date
@@ -560,72 +536,15 @@ export default function App() {
           ? { key: 'view-regions', lines: ['สนใจฝึกงานกับเรา'], tail: 'ใน', hl: 'ภาคไหนดี' }
           : stepHeadline
 
-  // the character's mood follows the step (and flinches when login fails)
-  const resultMood: Mood = result === 'pass' ? 'cheer' : result === 'fail' ? 'comfort' : 'hope'
-  const interviewToday = !!date && date.toDateString() === new Date().toDateString()
-  const stepMood: Mood =
-    step === RESULT
-      ? resultMood
-      : askingCancel
-        ? 'worry'
-        : step === WAIT && noShow
-        ? 'oops'
-        : step === WAIT && interviewDone
-          ? 'relax'
-          : step === WAIT && interviewToday
-          ? 'today'
-          : step === 0
-      ? oops
-        ? 'oops'
-        : entry.mode === 'profile'
-          ? (stage?.mood ?? 'welcome')
-          : ({ login: 'wave', passed: 'cheer', waiting: 'hope', failed: 'comfort', contact: 'curious' } as const)[entry.mode]
-      : (['wave', 'browse', 'think', 'focus', 'excited', 'happy'] as const)[step]
-
-  // each header page has its own reaction. "My application" follows where the candidate stands (the same faces as the waiting room
-  // and the result), and while the form is open each part of it has its own face
-  const mineMood: Mood = stage?.mood ?? (resultOpen ? (result === 'fail' ? 'thanks' : 'present') : interviewDone ? 'relax' : 'present')
-  const mineSay = resultOpen
-    ? result === 'pass'
-      ? 'ผ่านแล้ว ยินดีด้วย!'
-      : result === 'fail'
-        ? 'ขอบคุณที่มานะ'
-        : 'กำลังพิจารณาอยู่'
-    : noShow
-      ? 'จองคิวใหม่ได้นะ'
-      : interviewDone
-        ? 'รอประกาศผลนะ'
-        : booking
-          ? 'คิวของคุณ'
-          : 'ใบสมัครพร้อมแล้ว!'
-  const viewMood: Mood | null =
-    view === 'mine' ? mineMood : view === 'regions' ? 'pick' : view === 'faq' ? 'curious' : view === 'howto' ? SLIDES[howto].mood : null
-  const mood: Mood = viewMood ?? stepMood
-  const say = view
-    ? view === 'mine'
-      ? stage
-        ? 'แก้ได้เลยนะ' // the form's own lines are about filling it in; here she just cheers the edit on
-        : mineSay
-      : view === 'regions'
-        ? 'ดูได้เลยนะ!'
-        : view === 'howto'
-          ? SLIDES[howto].say
-          : undefined
-    : step === 0 && entry.mode === 'profile'
-      ? stage?.say
-      : askingCancel
-        ? 'จะไปแล้วเหรอ…'
-        : undefined
-
   return (
     <div className="app">
       <Header user={user} mail={mailTo} active={view ?? (user && step === 1 ? 'regions' : null)} onMyApplication={openMine} onPickRegion={pickRegion} onFaq={() => openPanel('faq')} onHowTo={() => openPanel('howto')} onLogout={() => void logout()} />
 
-      <main className={`hero ${!view && step === 0 && entry.mode === 'profile' && stage ? 'filling' : ''}`}>
+      <main className={`hero ${cardOnly ? 'card-only' : ''}`}>
         <section className="hero-main">
-          <Headline phaseKey={headline.key} lines={headline.lines} tail={headline.tail} highlight={headline.hl} />
+          {!cardOnly && <Headline phaseKey={headline.key} lines={headline.lines} tail={headline.tail} highlight={headline.hl} />}
 
-          {section > 0 && !view && <PhaseBar current={section - 1} />}
+          {section > 0 && !view && !cardOnly && <PhaseBar current={section - 1} />}
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -647,7 +566,6 @@ export default function App() {
                   toast={toast}
                   onChoose={pickRegion}
                   onBack={closePanel}
-                  onMood={setStage}
                 />
               ) : view === 'faq' ? (
                 <Faq onBack={closePanel} />
@@ -661,7 +579,7 @@ export default function App() {
                     setHowto(0)
                     window.scrollTo({ top: 0, behavior: 'smooth' })
                   }}
-                  doneLabel={!user ? 'เข้าสู่ระบบเลย' : booking ? 'กลับไปดูคิวของฉัน' : 'ไปจองคิวเลย'}
+                  doneLabel={!user ? 'เช็คผลสัมภาษณ์เลย' : booking ? 'กลับไปดูคิวของฉัน' : 'ไปจองคิวเลย'}
                 />
               ) : view === 'regions' ? (
                 <div className="mypage">
@@ -700,14 +618,11 @@ export default function App() {
           </AnimatePresence>
         </section>
 
-        <aside className="hero-side">
-          <Illustration
-            mood={mood}
-            say={say}
-            pickLabel={!view && step >= 2 && date ? formatShort(date) : undefined}
-            pickSub={!view && step >= 2 && slot ? `${slot.time}–${slot.end} น.` : undefined}
-          />
-        </aside>
+        {!cardOnly && (
+          <aside className="hero-side">
+            <Com7Mark />
+          </aside>
+        )}
       </main>
 
       <Toasts items={toasts} />

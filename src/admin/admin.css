@@ -4840,18 +4840,6 @@ button.ranked-name.link:hover {
   font-size: 28px;
 }
 
-/* the helper says her line, then tucks it away so it does not sit on the picture */
-body:has(.adm-howto) .mascot-coach {
-  animation: adm-coach-away 0.4s 4s forwards;
-}
-
-@keyframes adm-coach-away {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
 .adm-howto .adm-howto-actions > button {
   display: inline-flex;
   align-items: center;

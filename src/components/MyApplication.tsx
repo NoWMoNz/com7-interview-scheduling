@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AutoHeight } from './AutoHeight'
-import type { Stage } from './Illustration'
 import { Calendar, Clock, Copy, Ticket, Video } from './icons'
 import { ApplicationStep } from '../steps/ApplicationStep'
 import { GROUPS, applicationGroups, type Application } from '../application'
@@ -23,8 +22,6 @@ type Props = {
   /** from the empty ticket: start choosing a region */
   onChoose: () => void
   onBack: () => void
-  /** the face for the part of the form being edited */
-  onMood?: (s: Stage | null) => void
 }
 
 type Tab = 'job' | 'personal' | 'education' | 'resume'
@@ -61,7 +58,7 @@ const Pdf = () => (
   </svg>
 )
 
-export function MyApplication({ email, booking, event, result, application, meet, meetWaiting, toast, onChoose, onBack, onMood }: Props) {
+export function MyApplication({ email, booking, event, result, application, meet, meetWaiting, toast, onChoose, onBack }: Props) {
   const [tab, setTab] = useState<Tab>('job')
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Application | null>(null)
@@ -135,7 +132,6 @@ export function MyApplication({ email, booking, event, result, application, meet
             resumeFile={resumeFile}
             onResumeFile={setResumeFile}
             onBack={() => !busy && leaveEdit(false)}
-            onMood={onMood}
             onNext={() => void save()}
           />
         </div>

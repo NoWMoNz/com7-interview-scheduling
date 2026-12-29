@@ -10,7 +10,7 @@ import '@fontsource/ibm-plex-sans-thai/400.css'
 import '@fontsource/ibm-plex-sans-thai/500.css'
 import '../src/index.css'
 import './guide.css'
-import { Illustration, type Mood } from '../src/components/Illustration'
+import { Com7Mark } from '../src/components/Com7Mark'
 import boxes from '../src/guide/shots.json'
 
 export const SITE = 'com7-interview-scheduling.vercel.app'
@@ -22,28 +22,25 @@ type Phone = { shot: ShotName; top: number; rings: { mark: string; label: string
 type Tip = { b: string; t?: string }
 type Page =
   | { kind: 'cover' }
-  | { kind: 'one'; step: number; title: string; hl: string; lead: string; phone: Phone; tips: Tip[]; mood: Mood; say: string }
+  | { kind: 'one'; step: number; title: string; hl: string; lead: string; phone: Phone; tips: Tip[] }
   | { kind: 'two'; step: number | string; title: string; hl: string; lead: string; phones: [Phone, Phone]; captions: [string, string]; tips: Tip[] }
 
-const STEPS = ['สมัครสมาชิก', 'กรอกใบสมัคร', 'เลือกภาค', 'เลือกวันและเวลา', 'ยืนยันการจอง', 'เข้าสัมภาษณ์ทาง Google Meet']
+const STEPS = ['เช็คผลสัมภาษณ์', 'กรอกใบสมัคร', 'เลือกภาค', 'เลือกวันและเวลา', 'ยืนยันการจอง', 'เข้าสัมภาษณ์ทาง Google Meet']
 
 const PAGES: Page[] = [
   { kind: 'cover' },
   {
     kind: 'one',
     step: 1,
-    title: 'สร้างบัญชี',
-    hl: 'สมัครสมาชิก',
-    lead: 'ยังไม่มีบัญชี กด "สมัครสมาชิก" ใต้ปุ่มเข้าสู่ระบบ',
-    phone: { shot: '02-register', top: 472, rings: [{ mark: 'next', label: 'กรอกครบแล้วกด "ถัดไป"', side: 'below' }] },
+    title: 'เริ่มที่',
+    hl: 'เช็คผลสัมภาษณ์',
+    lead: 'กรอกเลขบัตรประชาชนและเบอร์โทร แล้วกด "ผลสัมภาษณ์"',
+    phone: { shot: '01-login', top: 264, rings: [{ mark: 'login', label: 'กด "ผลสัมภาษณ์"', side: 'below' }] },
     tips: [
-      { b: 'ใช้อีเมลที่ใช้งานอยู่', t: 'คำเชิญสัมภาษณ์และขั้นตอนต่อไปจะส่งไปที่อีเมลนี้' },
-      { b: 'ใส่เลขบัตรกับเบอร์โทรก่อน', t: 'ถ้าเคยยื่นใบสมัครฝึกงานไว้ ระบบจะเติมข้อมูลให้ เลขบัตรแก้ภายหลังไม่ได้' },
-      { b: 'รหัสผ่านอย่างน้อย 6 ตัวอักษร', t: 'จำไว้ใช้เข้าสู่ระบบครั้งต่อไป' },
-      { b: 'มีบัญชีแล้ว?', t: 'กรอกอีเมลและรหัสผ่าน แล้วกด "เข้าสู่ระบบ" ได้เลย' },
+      { b: 'กรอกเลขบัตรและเบอร์โทร', t: 'ใช้เลขบัตรประชาชนและเบอร์โทรเดียวกับในใบสมัครฝึกงาน' },
+      { b: 'ระบบจะแจ้งผลสัมภาษณ์ HR รอบที่ 1', t: 'ผ่านแล้วจึงจะกรอกใบสมัครและจองคิวได้' },
+      { b: 'ตรวจใบสมัครให้ครบ', t: 'กรอกเฉพาะส่วนที่ยังขาด และเช็คอีเมลที่จะรับคำเชิญ Google Meet ให้ถูกต้อง' },
     ],
-    mood: 'welcome',
-    say: 'เริ่มตรงนี้เลย!',
   },
   {
     kind: 'one',
@@ -51,7 +48,7 @@ const PAGES: Page[] = [
     title: 'กรอกใบสมัคร',
     hl: '5 ส่วน',
     lead: 'กรอกครั้งเดียว ใช้ได้ทุกภาค แก้ไขภายหลังได้',
-    phone: { shot: '03-application', top: 420, rings: [{ mark: 'steps', label: '' }] },
+    phone: { shot: '03-application', top: 417, rings: [{ mark: 'steps', label: '' }] },
     tips: [
       { b: 'งานที่สมัคร', t: 'จังหวัดที่สะดวกทำงาน เลือกได้ 3 จังหวัด' },
       { b: 'ข้อมูลส่วนตัว' },
@@ -59,8 +56,6 @@ const PAGES: Page[] = [
       { b: 'สถานศึกษาปัจจุบัน' },
       { b: 'เรซูเม่ (ไม่บังคับ)', t: 'แนบไฟล์ PDF ได้ ถ้าไม่แนบ ระบบจะสร้างใบสมัครเป็น PDF จากข้อมูลที่กรอกให้' },
     ],
-    mood: 'present',
-    say: 'ทีละส่วนนะ',
   },
   {
     kind: 'one',
@@ -68,14 +63,12 @@ const PAGES: Page[] = [
     title: 'เลือก',
     hl: 'ภาคที่อยากฝึกงาน',
     lead: 'สมัครเสร็จแล้ว ระบบจะพามาที่หน้านี้ทันที',
-    phone: { shot: '04-region', top: 520, rings: [{ mark: 'pick', label: 'แตะการ์ดภาคที่ต้องการ', side: 'above' }] },
+    phone: { shot: '04-region', top: 471, rings: [{ mark: 'pick', label: 'แตะการ์ดภาคที่ต้องการ', side: 'above' }] },
     tips: [
       { b: 'ดู "คิวว่าง" บนการ์ด', t: 'บอกจำนวนคิวที่ยังจองได้' },
       { b: 'ดูช่วงวันสัมภาษณ์และวันปิดรับจอง', t: 'ของแต่ละภาคได้บนการ์ดเช่นกัน' },
       { b: 'ถ้า HR กำหนดภาคให้คุณแล้ว', t: 'จะเลือกได้เฉพาะภาคนั้นภาคเดียว' },
     ],
-    mood: 'browse',
-    say: 'ดูบนการ์ดได้เลย',
   },
   {
     kind: 'two',
@@ -84,8 +77,8 @@ const PAGES: Page[] = [
     hl: 'วันและเวลา',
     lead: 'เลือกวันจากปฏิทิน แล้วเลือกช่วงเวลาที่สะดวก',
     phones: [
-      { shot: '05-date', top: 640, rings: [{ mark: 'day', label: 'แตะวันที่สะดวก', side: 'left' }, { mark: 'next', label: 'กด "เลือกเวลา"', side: 'below' }] },
-      { shot: '06-time', top: 745, rings: [{ mark: 'slot', label: 'แตะเวลาที่สะดวก', side: 'above' }] },
+      { shot: '05-date', top: 591, rings: [{ mark: 'day', label: 'แตะวันที่สะดวก', side: 'left' }, { mark: 'next', label: 'กด "เลือกเวลา"', side: 'below' }] },
+      { shot: '06-time', top: 696, rings: [{ mark: 'slot', label: 'แตะเวลาที่สะดวก', side: 'above' }] },
     ],
     captions: ['① เลือกวัน', '② เลือกเวลา'],
     tips: [
@@ -100,14 +93,12 @@ const PAGES: Page[] = [
     title: 'ตรวจแล้ว',
     hl: 'ยืนยันการจอง',
     lead: 'กดยืนยันแล้ว คิวนี้จะถูกกันไว้ให้คุณทันที',
-    phone: { shot: '07-confirm', top: 800, rings: [{ mark: 'ticket', label: 'ตรวจภาค วัน และเวลา', side: 'above' }, { mark: 'confirm', label: 'กด "ยืนยันการจอง"', side: 'below' }] },
+    phone: { shot: '07-confirm', top: 789, rings: [{ mark: 'ticket', label: 'ตรวจภาค วัน และเวลา', side: 'above' }, { mark: 'confirm', label: 'กด "ยืนยันการจอง"', side: 'below' }] },
     tips: [
       { b: 'ตรวจภาค วัน และเวลาให้ถูกต้อง', t: 'ถ้ายังไม่ใช่ กด "เปลี่ยนเวลา" เพื่อกลับไปเลือกใหม่' },
       { b: '"คิวของคุณ" เช่น A03', t: 'คือหมายเลขคิวของคุณในวันนั้น' },
       { b: 'มีอะไรอยากแจ้ง HR?', t: 'พิมพ์ไว้ในช่อง "ข้อความถึง HR" ได้ (ไม่บังคับ)' },
     ],
-    mood: 'excited',
-    say: 'ตรวจก่อนกดนะ',
   },
   {
     kind: 'one',
@@ -115,14 +106,12 @@ const PAGES: Page[] = [
     title: 'วันสัมภาษณ์',
     hl: 'เข้า Google Meet',
     lead: 'สัมภาษณ์ออนไลน์ ลิงก์ห้องอยู่ในหน้ารอสัมภาษณ์',
-    phone: { shot: '08-waiting', top: 516, rings: [{ mark: 'meet', label: 'ลิงก์ห้องสัมภาษณ์', side: 'below' }, { mark: 'cancel', label: 'อยากเปลี่ยนวันหรือเวลา', side: 'below-left' }] },
+    phone: { shot: '08-waiting', top: 467, rings: [{ mark: 'meet', label: 'ลิงก์ห้องสัมภาษณ์', side: 'below' }, { mark: 'cancel', label: 'อยากเปลี่ยนวันหรือเวลา', side: 'below-left' }] },
     tips: [
       { b: 'คำเชิญจะส่งไปที่อีเมลด้วย', t: 'กด "เพิ่มลงปฏิทิน" กันลืมได้' },
       { b: 'ทดสอบกล้องและไมค์ก่อนเริ่ม', t: 'ล่วงหน้า 15 นาที และเตรียมผลงานให้พร้อมแชร์หน้าจอ' },
       { b: 'อยากเปลี่ยนวันหรือเวลา?', t: 'กด "ยกเลิกคิว" แล้วจองใหม่ ทำได้จนถึง 24 ชั่วโมงก่อนสัมภาษณ์' },
     ],
-    mood: 'happy',
-    say: 'เข้าก่อนเวลานะ',
   },
   {
     kind: 'two',
@@ -131,7 +120,7 @@ const PAGES: Page[] = [
     hl: 'ข้อมูลของคุณ',
     lead: 'ผลสัมภาษณ์จะขึ้นบนหน้าเว็บทันทีที่ HR ประกาศ',
     phones: [
-      { shot: '10-result', top: 520, rings: [] },
+      { shot: '10-result', top: 104, rings: [] },
       { shot: '09-menu', top: 0, rings: [{ mark: 'pop', label: 'แตะวงกลมชื่อมุมขวาบน', side: 'below' }] },
     ],
     captions: ['ประกาศผล', 'เมนูของคุณ'],
@@ -174,8 +163,7 @@ function Title({ step, title, hl, lead }: { step: number | string; title: string
       <h1>
         {title}{' '}
         <span className="hl">
-          <span className="hl-brush" />
-          <span className="hl-text">{hl}</span>
+          {hl}
         </span>
       </h1>
       <p>{lead}</p>
@@ -232,14 +220,13 @@ function Cover() {
           นัดสัมภาษณ์ฝึกงาน
           <br />
           <span className="hl">
-            <span className="hl-brush" />
-            <span className="hl-text">ง่าย ๆ ใน 6 ขั้น</span>
+            ง่าย ๆ ใน 6 ขั้น
           </span>
         </h1>
         <p>ทำได้ทั้งบนมือถือและคอมพิวเตอร์<br />ทำตามทีละขั้นได้เลย</p>
       </div>
       <div className="g-cover-ill">
-        <Illustration mood="wave" say="สวัสดี!" />
+        <Com7Mark />
       </div>
       <ol className="g-cover-steps">
         {STEPS.map((s, i) => (
@@ -270,7 +257,7 @@ function PageView({ page, n }: { page: Page; n: number }) {
             <div className="g-side">
               <Tips tips={page.tips} />
               <div className="g-ill">
-                <Illustration mood={page.mood} say={page.say} />
+                <Com7Mark />
               </div>
             </div>
           </div>

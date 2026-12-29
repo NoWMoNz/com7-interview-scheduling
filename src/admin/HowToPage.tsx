@@ -36,16 +36,12 @@ const nameOf = (s: StaffSlide) => (s.title ? `${s.title} ${s.hl}` : s.hl)
 type Props = {
   /** the last step's button */
   onDone: () => void
-  /** the step on screen, so the helper (Mascot.tsx) can talk about it */
-  onStep: (slide: StaffSlide, index: number) => void
 }
 
-export function HowToPage({ onDone, onStep }: Props) {
+export function HowToPage({ onDone }: Props) {
   const [index, setIndex] = useState(0)
   const slide = STAFF_SLIDES[index]
   const last = index === STAFF_SLIDES.length - 1
-
-  useEffect(() => onStep(slide, index), [slide, index, onStep])
 
   const go = (i: number) => {
     if (i >= 0 && i < STAFF_SLIDES.length) setIndex(i)

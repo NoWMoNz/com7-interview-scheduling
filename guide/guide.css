@@ -225,12 +225,10 @@ body {
   width: 300px;
 }
 
-.g-page .ill {
+.g-page .brand-mark {
+  width: 84%;
   max-width: none;
-}
-
-.g-page .ill-frame {
-  display: none;
+  margin: 0 auto;
 }
 
 /* ---------- two phones ---------- */

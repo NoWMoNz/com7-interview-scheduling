@@ -13,7 +13,7 @@ while (start.getDay() !== 1) start = addDays(start, 1)
 export const DEMO = {
   userId: '00000000-0000-4000-8000-000000000001',
   email: 'somchai.demo@example.com',
-  password: 'demo1234',
+  nationalId: '1103701234567',
   name: 'สมชาย ใจดี',
   phone: '0812345678',
   university: 'มหาวิทยาลัยเกษตรศาสตร์',
@@ -47,6 +47,7 @@ export function makeMock() {
       event('ev-northeast', 'ภาคตะวันออกเฉียงเหนือ', 0, 3),
       event('ev-south', 'ภาคใต้', 0, 4),
     ],
+    screening: 'in',
     signedIn: false,
     booking: null,
     review: null,
@@ -102,7 +103,7 @@ export async function installMock(page, supabaseUrl, s) {
       })
     }
 
-    if (p.startsWith('/auth/v1/token')) {
+    if (p.startsWith('/auth/v1/token') || p === '/auth/v1/verify') {
       s.signedIn = true
       return json(route, session())
     }
@@ -113,9 +114,10 @@ export async function installMock(page, supabaseUrl, s) {
     }
 
     if (p === '/functions/v1/roster-check') return json(route, { status: 'ok', region: '' })
-    if (p === '/functions/v1/register') return json(route, { ok: true })
-    // the sign-up form's pre-fill: the demo candidate is "on HR's sheet"
-    if (p === '/functions/v1/roster-fill') {
+    // the way in: s.screening is what HR's sheet says about the demo candidate ('in' = passed)
+    if (p === '/functions/v1/enter') {
+      const slip = { name: DEMO.name, school: DEMO.university, ta: '', absent: '' }
+      if (s.screening !== 'in') return json(route, { status: s.screening, ...slip })
       const person = {
         name: DEMO.name,
         nickname: 'ชาย',
@@ -129,7 +131,7 @@ export async function installMock(page, supabaseUrl, s) {
         major: DEMO.major,
         zones: 'กรุงเทพมหานคร นนทบุรี',
       }
-      return json(route, { found: true, person })
+      return json(route, { status: 'in', token: 'demo-hash', email: DEMO.email, phone: DEMO.phone, person, ...slip })
     }
     if (p.startsWith('/storage/v1/')) return json(route, { Key: 'resumes/demo.pdf' })
 
@@ -175,6 +177,8 @@ export async function installMock(page, supabaseUrl, s) {
         return json(route, me ? [{ email: DEMO.email, name: DEMO.name, phone: DEMO.phone, university: DEMO.university, major: DEMO.major, created_at: new Date().toISOString() }] : [])
       case 'reviews':
         return json(route, me && s.review ? [{ email: DEMO.email, ...s.review }] : [])
+      case 'review_results':
+        return json(route, me && s.review ? [{ email: DEMO.email, result: s.review.result, reviewed_at: s.review.reviewed_at, shop: null }] : [])
       case 'bookings':
         return json(route, me && s.booking ? [s.booking] : [])
       case 'applications':

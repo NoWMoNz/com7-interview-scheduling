@@ -53,40 +53,29 @@ const card = page.locator('.card').first()
 // 1 · sign-in page
 await page.goto(APP)
 await settle(3200)
-await shot('01-login', card, { register: page.getByRole('button', { name: 'สมัครสมาชิก' }), login: page.locator('button[type=submit]') })
+const inputs = page.locator('form.login input')
+await inputs.nth(0).fill(DEMO.nationalId)
+await inputs.nth(1).fill('081-234-5678')
+await shot('01-login', card, { fields: page.locator('.login .fields'), login: page.locator('form.login button[type=submit]') })
 
-// 2 · new account
-await page.getByRole('button', { name: 'สมัครสมาชิก' }).click()
-await settle()
-const fields = page.locator('form.register .field input')
-// ID and phone first: the sheet then fills name and email
-await fields.nth(0).fill('1103701234567')
-await fields.nth(1).fill('081-234-5678')
-await page.locator('.reg-lookup.found').waitFor()
-await fields.nth(4).fill(DEMO.password)
-await fields.nth(5).fill(DEMO.password)
-await settle(500)
-await shot('02-register', card, { next: page.locator('form.register button[type=submit]') })
-
-// 3 · the application form (5 parts)
-await page.locator('form.register button[type=submit]').click()
+// 3 · passed: the result slip, then the parts of the application still to fill
+await page.locator('form.login button[type=submit]').click()
+await page.locator('.slip').waitFor()
+await page.getByRole('button', { name: 'ยืนยันข้อมูล' }).click()
 await settle(2000)
 await shot('03-application', card, { steps: page.locator('.app-steps'), head: page.locator('.app-head') })
 
-// sign in as a candidate who already filled the application
+// the application is filled in: a reload keeps the session and lands on the regions
 s.application = {
   email: DEMO.email,
   fullname: DEMO.name,
   phone: DEMO.phone,
   institution: DEMO.university,
   major: DEMO.major,
+  pdpa: true,
 }
-await page.goto(APP)
-await settle(3000)
-await page.locator('form.login input').nth(0).fill(DEMO.email)
-await page.locator('form.login input').nth(1).fill(DEMO.password)
-await page.locator('form.login button[type=submit]').click()
-await settle(2500)
+await page.reload()
+await settle(3500)
 
 // 4 · pick a region
 await shot('04-region', card, { pick: page.locator('.evcard').first() })
@@ -137,7 +126,7 @@ const SITE_DIR = new URL('../public/howto/', import.meta.url)
 const DATA_DIR = new URL('../src/guide/', import.meta.url)
 mkdirSync(SITE_DIR, { recursive: true })
 mkdirSync(DATA_DIR, { recursive: true })
-writeFileSync(new URL('shots.json', DATA_DIR), JSON.stringify(boxes, null, 2) + '\n')
+writeFileSync(new URL('shots.json', DATA_DIR), JSON.stringify(Object.fromEntries(Object.entries(boxes).sort()), null, 2) + '\n')
 for (const name of Object.keys(boxes)) {
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', fileURLToPath(new URL(`${name}.png`, OUT)),
     '-c:v', 'libwebp', '-quality', '78', fileURLToPath(new URL(`${name}.webp`, SITE_DIR))])

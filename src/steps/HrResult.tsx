@@ -7,18 +7,18 @@ export type HrMode = 'passed' | 'waiting' | 'failed' | 'contact'
 const LOOK = {
   passed: {
     tone: 'pass',
-    stamp: 'ผ่าน',
-    note: 'ต่อไปกรอกข้อมูลใบสมัครส่วนที่ยังขาด แล้วเลือกวันสัมภาษณ์',
+    stamp: 'ผ่านสัมภาษณ์',
+    note: 'กรอกข้อมูลส่วนตัวให้ครบเรียบร้อยถูกต้อง',
   },
   waiting: {
     tone: 'wait',
-    stamp: 'รอผล',
-    note: 'ทีม HR ยังพิจารณาผลของคุณอยู่ กลับมาดูใหม่ได้ด้วยเลขบัตรและเบอร์โทรเดิม',
+    stamp: 'รอสัมภาษณ์',
+    note: 'รอติดต่อนัดสัมภาษณ์ ในรอบถัดไป',
   },
   failed: {
     tone: 'fail',
-    stamp: 'ไม่ผ่าน',
-    note: 'ขอบคุณที่สนใจร่วมงานกับ COM7 และหวังว่าจะได้พบกันอีก',
+    stamp: 'ไม่ผ่านสัมภาษณ์',
+    note: 'ขอบคุณที่สนใจสมัครเข้าร่วมโครงการ ขอบคุณครับ',
   },
   contact: {
     tone: 'wait',
@@ -27,26 +27,34 @@ const LOOK = {
   },
 }
 
+/** 1103701234567 → 1-1037-01234-56-7, as it is printed on the card */
+const cardNumber = (id: string) => id.replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5')
+
+type Props = {
+  mode: HrMode
+  slip: Slip
+  /** the one they signed in with */
+  nationalId: string
+  onNext?: () => void
+  onBack: () => void
+}
+
 /**
- * HR's first interview, shown as the candidate's own result slip: who they are and who interviewed them on top,
- * the verdict stamped on the tear-off part. The same slip for every outcome.
+ * HR's first interview, shown as the candidate's own result slip: who they are on top, the verdict stamped on the
+ * tear-off part. The same slip for every outcome.
  */
-export function HrResult({ mode, slip, onNext, onBack }: { mode: HrMode; slip: Slip; onNext?: () => void; onBack: () => void }) {
+export function HrResult({ mode, slip, nationalId, onNext, onBack }: Props) {
   const look = LOOK[mode]
   const still = useReducedMotion()
   const rows = [
     ['ชื่อ', slip.name],
     ['สถานศึกษา', slip.school],
-    ['TA สัมภาษณ์', slip.ta],
+    ['เลขบัตรประชาชน', cardNumber(nationalId)],
   ]
 
   return (
     <div className="resultstep">
-      <p className="card-lead">
-        สัมภาษณ์ HR รอบที่ 1
-        <br />
-        <span className="muted">ใบแจ้งผลสัมภาษณ์</span>
-      </p>
+      <p className="card-lead">ผลสัมภาษณ์รอบที่ 1</p>
 
       <div className={`slip slip-${look.tone}`}>
         {mode === 'passed' && <Confetti />}
@@ -63,8 +71,8 @@ export function HrResult({ mode, slip, onNext, onBack }: { mode: HrMode; slip: S
           <dd>
             <motion.span
               className="slip-stamp"
-              initial={still ? false : { opacity: 0, scale: 1.9, rotate: -18 }}
-              animate={{ opacity: 1, scale: 1, rotate: -6 }}
+              initial={still ? false : { opacity: 0, scale: 1.25 }}
+              animate={{ opacity: 1, scale: 1 }}
               transition={{ type: 'spring', stiffness: 420, damping: 24, delay: 0.45 }}
             >
               {slip.absent || look.stamp}
@@ -81,7 +89,7 @@ export function HrResult({ mode, slip, onNext, onBack }: { mode: HrMode; slip: S
         </button>
         {onNext && (
           <motion.button className="btn-brand" type="button" whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }} onClick={onNext}>
-            สมัครสมาชิกต่อ
+            ยืนยันข้อมูล
           </motion.button>
         )}
       </div>

@@ -21,7 +21,6 @@ import {
 } from '../application'
 import type { EventDef } from '../events'
 import { UNIVERSITIES } from '../data'
-import type { Stage } from '../components/Illustration'
 import { loadLocations } from '../locations'
 
 type Props = {
@@ -37,8 +36,6 @@ type Props = {
   onResumeFile: (f: File | null) => void
   onBack: () => void
   onNext: () => void
-  /** what the mascot should do now: one face per part, plus short reactions (a miss, a finished part, a good answer); null when the form goes away */
-  onMood?: (s: Stage | null) => void
 }
 
 type FieldOpts = {
@@ -58,14 +55,6 @@ type FieldOpts = {
   startYear?: number
 }
 
-const STAGES: Record<Group, Stage> = {
-  job: { mood: 'browse', say: 'อยากทำงานที่ไหนคะ?' },
-  personal: { mood: 'shy', say: 'อยากรู้เรื่องของคุณจัง' },
-  contact: { mood: 'contact', say: 'ขอช่องทางติดต่อด้วยนะ' },
-  education: { mood: 'study', say: 'ตอนนี้เรียนอะไรอยู่หรอคะ?' },
-  resume: { mood: 'hope', say: 'ใกล้เสร็จแล้วนะ!' },
-}
-
 /** short names for the step bar (the long ones are headings inside each step) */
 const STEP_NAME: Record<Group, string> = { job: 'งานที่สมัคร', personal: 'ข้อมูลส่วนตัว', contact: 'ติดต่อ', education: 'การศึกษา', resume: 'เรซูเม่' }
 const STEP_NOTE: Record<Group, string> = {
@@ -76,14 +65,9 @@ const STEP_NOTE: Record<Group, string> = {
   resume: 'แนบเรซูเม่ได้ถ้ามี แล้วยืนยันการให้ข้อมูล',
 }
 
-const REACTIONS = {
-  oops: { mood: 'oops', say: 'กรอกให้ครบนะ' },
-  happy: { mood: 'happy', say: 'เยี่ยมเลย!' },
-} satisfies Record<string, Stage>
-
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLabel, value: v, onChange, resumeFile, onResumeFile, onBack, onNext, onMood }: Props) {
+export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLabel, value: v, onChange, resumeFile, onResumeFile, onBack, onNext }: Props) {
   const [idx, setIdx] = useState(0)
   /** the furthest step reached: the steps before it show as done, even after going back to look at one */
   const [furthest, setFurthest] = useState(0)
@@ -95,33 +79,6 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
   const controls = useAnimationControls()
   const top = useRef<HTMLDivElement>(null)
   const group = GROUPS[Math.min(idx, GROUPS.length - 1)]
-
-  // the mascot: each part has its own face; a reaction shows for a moment, then the part's face returns
-  const moodRef = useRef(onMood)
-  const groupRef = useRef(group)
-  const reacting = useRef(0)
-  useEffect(() => {
-    moodRef.current = onMood
-    groupRef.current = group
-  })
-  const react = (kind: keyof typeof REACTIONS) => {
-    window.clearTimeout(reacting.current)
-    moodRef.current?.(REACTIONS[kind])
-    reacting.current = window.setTimeout(() => {
-      reacting.current = 0
-      moodRef.current?.(STAGES[groupRef.current])
-    }, kind === 'oops' ? 2400 : 1500)
-  }
-  useEffect(() => {
-    if (!reacting.current) moodRef.current?.(STAGES[group])
-  }, [group])
-  useEffect(
-    () => () => {
-      window.clearTimeout(reacting.current)
-      moodRef.current?.(null)
-    },
-    [],
-  )
 
   useEffect(() => {
     let live = true
@@ -224,7 +181,6 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
     if (problem) return // a wrong file never replaces a good one already attached
     onResumeFile(f)
     onChange({ ...v, resume: { name: f.name, size: f.size } })
-    react('happy')
   }
 
   const section = (title: string) => (
@@ -238,7 +194,6 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
     setErrors(found)
     if (Object.keys(found).length) {
       void controls.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.4 } })
-      react('oops')
       return
     }
     if (idx === GROUPS.length - 1) return onNext()
@@ -261,7 +216,6 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
         setIdx(i)
         setErrors(found)
         void controls.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.4 } })
-        react('oops')
         return
       }
     }
@@ -497,10 +451,7 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
                 <input
                   type="checkbox"
                   checked={v.pdpa}
-                  onChange={(e) => {
-                    set('pdpa', e.target.checked)
-                    if (e.target.checked) react('happy')
-                  }}
+                  onChange={(e) => set('pdpa', e.target.checked)}
                 />
                 <span className="app-consent-box" aria-hidden>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">

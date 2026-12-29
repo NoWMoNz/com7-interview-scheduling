@@ -5,7 +5,6 @@ import { GROUPS, emptyApplication, validateGroup, type Application, type Group }
 import { loadLocations } from '../locations'
 import { prefillApplication } from '../prefill'
 import { enterSite, findApplication, firstName, saveApplication, signOut, uploadResume } from '../store'
-import type { Stage } from '../components/Illustration'
 import { ApplicationStep } from './ApplicationStep'
 import { HrResult } from './HrResult'
 import type { Slip } from '../../supabase/functions/_shared/person'
@@ -17,31 +16,28 @@ type User = { name: string; email: string }
 
 type Props = {
   onSuccess: (user: User) => void
-  onFail?: () => void
-  /** lets the headline and the character follow; `name` is who the result is about */
-  onModeChange?: (mode: EntryMode, name: string) => void
-  onMood?: (s: Stage | null) => void
+  /** lets the page around the card follow */
+  onModeChange?: (mode: EntryMode) => void
   /** opens the how-to guide */
   onHowTo?: () => void
 }
 
 type View =
   | { mode: 'login' }
-  | { mode: 'passed' | 'profile'; slip: Slip; user: User; draft: Application; groups: Group[] }
-  | { mode: 'waiting' | 'failed' | 'contact'; slip: Slip }
+  | { mode: 'passed' | 'profile'; slip: Slip; nationalId: string; user: User; draft: Application; groups: Group[] }
+  | { mode: 'waiting' | 'failed' | 'contact'; slip: Slip; nationalId: string }
 
-export function LoginStep({ onSuccess, onFail, onModeChange, onMood, onHowTo }: Props) {
+export function LoginStep({ onSuccess, onModeChange, onHowTo }: Props) {
   const [view, setView] = useState<View>({ mode: 'login' })
-  const name = view.mode === 'login' ? '' : firstName(view.slip.name)
   const leave = () => {
     void signOut()
     setView({ mode: 'login' })
   }
   useEffect(() => {
-    onModeChange?.(view.mode, name)
+    onModeChange?.(view.mode)
     // only a change of view is news; the page hands in a new callback on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.mode, name])
+  }, [view.mode])
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -53,13 +49,13 @@ export function LoginStep({ onSuccess, onFail, onModeChange, onMood, onHowTo }: 
         transition={{ duration: 0.18 }}
       >
         {view.mode === 'login' ? (
-          <EnterForm onSuccess={onSuccess} onFail={onFail} onHowTo={onHowTo} onView={setView} />
+          <EnterForm onSuccess={onSuccess} onHowTo={onHowTo} onView={setView} />
         ) : view.mode === 'passed' ? (
-          <HrResult mode="passed" slip={view.slip} onNext={() => setView({ ...view, mode: 'profile' })} onBack={leave} />
+          <HrResult mode="passed" slip={view.slip} nationalId={view.nationalId} onNext={() => setView({ ...view, mode: 'profile' })} onBack={leave} />
         ) : view.mode === 'profile' ? (
-          <Profile user={view.user} start={view.draft} groups={view.groups} onMood={onMood} onSuccess={onSuccess} onBack={leave} />
+          <Profile user={view.user} start={view.draft} groups={view.groups} onSuccess={onSuccess} onBack={leave} />
         ) : (
-          <HrResult mode={view.mode} slip={view.slip} onBack={() => setView({ mode: 'login' })} />
+          <HrResult mode={view.mode} slip={view.slip} nationalId={view.nationalId} onBack={() => setView({ mode: 'login' })} />
         )}
       </motion.div>
     </AnimatePresence>
@@ -74,12 +70,10 @@ const WHY = {
 
 function EnterForm({
   onSuccess,
-  onFail,
   onHowTo,
   onView,
 }: {
   onSuccess: (user: User) => void
-  onFail?: () => void
   onHowTo?: () => void
   onView: (v: View) => void
 }) {
@@ -92,7 +86,6 @@ function EnterForm({
   const fail = (msg: string) => {
     setBusy(false)
     setError(msg)
-    onFail?.()
     void controls.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.4 } })
   }
 
@@ -108,7 +101,7 @@ function EnterForm({
     const res = await enterSite(id, tel)
     if (!('name' in res)) return fail(WHY[res.status])
     const slip: Slip = { name: res.name, school: res.school, ta: res.ta, absent: res.absent }
-    if (res.status !== 'in') return onView({ mode: res.status, slip })
+    if (res.status !== 'in') return onView({ mode: res.status, slip, nationalId: id })
 
     const user = { name: firstName(res.name), email: res.email }
     const filed = findApplication(res.email)
@@ -119,7 +112,7 @@ function EnterForm({
     const draft = prefillApplication(filed ?? { ...blank, nationalId: id }, res.person, provinces)
     // the sheet has most of the answers: only the parts with something still missing are shown (the consent is always one),
     // and the contact part, so the meeting email is always looked at
-    onView({ mode: 'passed', slip, user, draft, groups: GROUPS.filter((g) => g === 'contact' || Object.keys(validateGroup(g, draft)).length > 0) })
+    onView({ mode: 'passed', slip, nationalId: id, user, draft, groups: GROUPS.filter((g) => g === 'contact' || Object.keys(validateGroup(g, draft)).length > 0) })
   }
 
   const field = (label: string, value: string, set: (v: string) => void, extra: { type?: string; autoComplete: string; inputMode: 'numeric' | 'tel' }) => (
@@ -144,9 +137,9 @@ function EnterForm({
   return (
     <motion.form onSubmit={(e) => void submit(e)} noValidate className="login" animate={controls}>
       <p className="card-lead">
-        ดูผลและนัดสัมภาษณ์
+        เช็คสถานะสัมภาษณ์
         <br />
-        <span className="muted">กรอกเลขบัตรประชาชนและเบอร์โทรที่ใช้ในใบสมัคร ไม่ต้องสมัครสมาชิก</span>
+        <span className="muted">กรอกเลขบัตรประชาชนและเบอร์โทรที่ใช้ในใบสมัคร</span>
       </p>
 
       <div className="fields">
@@ -183,7 +176,7 @@ function EnterForm({
               </motion.span>
             ) : (
               <motion.span key="i" className="btn-in" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-                เข้าสู่ระบบ
+                ผลสัมภาษณ์
               </motion.span>
             )}
           </AnimatePresence>
@@ -212,14 +205,12 @@ function Profile({
   user,
   start,
   groups,
-  onMood,
   onSuccess,
   onBack,
 }: {
   user: User
   start: Application
   groups: Group[]
-  onMood?: (s: Stage | null) => void
   onSuccess: (user: User) => void
   onBack: () => void
 }) {
@@ -247,7 +238,6 @@ function Profile({
       backLabel="ออก"
       doneLabel={busy ? 'กำลังบันทึก' : 'บันทึกและเลือกภาค'}
       onBack={() => !busy && onBack()}
-      onMood={onMood}
       onNext={() => void finish()}
     />
   )

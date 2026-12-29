@@ -5,8 +5,9 @@ type Props = {
   phaseKey: string
   /** full lines above the last one */
   lines: string[]
-  /** plain text that precedes the highlight on the last line */
+  /** text that precedes the key phrase on the last line */
   tail: string
+  /** the key phrase: it wraps as one piece */
   highlight: string
 }
 
@@ -34,21 +35,7 @@ export function Headline({ phaseKey, lines, tail, highlight }: Props) {
           <span className="line-mask">
             <motion.span className="line" custom={lines.length} variants={lineVariants}>
               {tail}
-              <span className="hl">
-                <motion.span
-                  className="hl-brush"
-                  aria-hidden
-                  variants={{
-                    hidden: { clipPath: 'inset(0 100% 0 0)' },
-                    show: {
-                      clipPath: 'inset(0 0% 0 0)',
-                      transition: { duration: 0.7, delay: 0.55 + lines.length * 0.1, ease: [0.65, 0, 0.35, 1] },
-                    },
-                    exit: { opacity: 0, transition: { duration: 0.2 } },
-                  }}
-                />
-                <span className="hl-text">{highlight}</span>
-              </span>
+              <span className="hl">{highlight}</span>
             </motion.span>
           </span>
         </motion.span>

@@ -169,6 +169,41 @@ button:disabled {
   padding-top: 56px;
 }
 
+.brand-mark {
+  display: block;
+  width: 80%;
+  max-width: 352px;
+  margin: 10px 19px 0 auto;
+}
+
+/* on a phone there is no mouse to follow: the mark floats. `translate` leaves the script's transform alone */
+@media (hover: none), (max-width: 900px) {
+  .brand-mark {
+    animation: mark-float 3.6s ease-in-out infinite;
+  }
+}
+
+@keyframes mark-float {
+  50% {
+    translate: 0 -10px;
+  }
+}
+
+/* a result page is the dark card alone, in the middle, close under the header */
+.hero.card-only {
+  display: block;
+}
+
+.hero.card-only .hero-main {
+  max-width: 700px;
+  margin-inline: auto;
+  padding-top: 40px;
+}
+
+.hero.card-only .timeline {
+  margin-top: 0;
+}
+
 /* -------------------------------------------------------------- headline */
 
 .headline {
@@ -186,13 +221,12 @@ button:disabled {
   display: block;
 }
 
-/* the mask clips the line while it slides in; the side room keeps it from also clipping the highlight brush,
-   which reaches past the text on both sides (a headline that starts with the highlight lost its left end) */
+/* the mask clips the line while it slides in; the room above and below keeps it off the Thai tone marks */
 .line-mask {
   display: block;
   overflow: hidden;
-  padding: 0.28em 14px 0.16em;
-  margin: -0.28em -14px -0.16em;
+  padding: 0.28em 0 0.16em;
+  margin: -0.28em 0 -0.16em;
 }
 
 .line {
@@ -201,23 +235,7 @@ button:disabled {
 }
 
 .hl {
-  position: relative;
   display: inline-block;
-  padding: 0 4px;
-}
-
-.hl-brush {
-  position: absolute;
-  left: -6px;
-  right: -6px;
-  top: 46%;
-  bottom: -2%;
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 26' preserveAspectRatio='none'><path fill='%239EDB8B' d='M0 9Q4 2 14 4L62 1 122 3 182 0Q197 2 200 9L198 17Q200 23 192 25L132 22 72 26 10 23Q2 22 0 17Z'/></svg>")
-    center / 100% 100% no-repeat;
-}
-
-.hl-text {
-  position: relative;
 }
 
 /* -------------------------------------------------------------- timeline */
@@ -1002,8 +1020,6 @@ button:disabled {
 }
 
 .stub-no {
-  padding: 0 6px;
-  background: linear-gradient(transparent 58%, var(--brand) 58%);
   font-family: var(--display);
   font-weight: 600;
   font-size: 42px;
@@ -1259,85 +1275,6 @@ button:disabled {
   text-decoration: line-through;
 }
 
-/* ---------------------------------------------------------- illustration */
-
-.ill {
-  position: relative;
-  width: 100%;
-  max-width: 420px;
-  margin-left: auto;
-}
-
-.ill-svg {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.ill-frame {
-  position: absolute;
-  border: 1.5px dashed #c6c6ce;
-  border-radius: 14px;
-}
-
-.ill-frame-a {
-  left: 46%;
-  top: -10%;
-  width: 58%;
-  height: 104%;
-}
-
-.ill-frame-b {
-  left: -14%;
-  top: 68%;
-  width: 36%;
-  height: 18%;
-}
-
-.ill-ticket {
-  position: absolute;
-  z-index: 3;
-  left: -6%;
-  bottom: 8%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px 12px 12px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 16px 34px rgba(34, 37, 43, 0.18);
-}
-
-.ill-ticket-ico {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  background: var(--brand);
-  border-radius: 50%;
-}
-
-.ill-ticket-text {
-  position: relative;
-  display: grid;
-  min-width: 128px;
-}
-
-.ill-ticket-text strong {
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 17px;
-  line-height: 1.3;
-}
-
-.ill-ticket-text small {
-  color: #6c6c86;
-  font-size: 13px;
-}
-
 /* ------------------------------------------------------------- toasts */
 
 .toasts {
@@ -1441,24 +1378,17 @@ button:disabled {
     padding-top: 28px;
   }
 
-  .ill {
-    max-width: 230px;
+  .brand-mark {
+    width: 193px;
     margin: 0 auto;
-  }
-
-  .ill-frame-a {
-    display: none;
-  }
-
-  .ill-ticket {
-    left: auto;
-    right: -34%;
-    bottom: 4%;
-    padding: 8px 14px 8px 8px;
   }
 
   .hero-main {
     padding-top: 28px;
+  }
+
+  .hero.card-only .hero-main {
+    padding-top: 24px;
   }
 
   .timeline {
@@ -1530,34 +1460,16 @@ button:disabled {
   }
 }
 
-/* poked: she wobbles from side to side */
-@keyframes ill-wiggle {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  20% {
-    transform: rotate(-5deg);
-  }
-  40% {
-    transform: rotate(5deg);
-  }
-  60% {
-    transform: rotate(-4deg);
-  }
-  80% {
-    transform: rotate(3deg);
-  }
-}
-
-.ill-wiggle {
-  animation: ill-wiggle 0.8s ease-in-out;
-  transform-origin: 200px 406px;
-  transform-box: view-box;
-}
-
 /* phones: the header and the login row were too tight (the contact button wrapped over "Careers") */
 @media (max-width: 520px) {
+  .brand-mark {
+    width: 160px;
+  }
+
+  .hero-side {
+    padding-top: 20px;
+  }
+
   .header {
     padding: 0 12px 0 18px;
   }
@@ -1573,14 +1485,6 @@ button:disabled {
   .brand-sub {
     padding-left: 10px;
     font-size: 17px;
-  }
-
-  .ill {
-    max-width: 190px;
-  }
-
-  .hero-side {
-    padding-top: 20px;
   }
 
   .row {
@@ -1987,13 +1891,11 @@ button:disabled {
 
 .slip-verdict {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 108px;
-  padding: 20px 28px 20px 24px;
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px 28px;
   border-top: 2px dashed rgba(255, 255, 255, 0.2);
+  text-align: center;
 }
 
 /* the bites out of both ends of the tear line */
@@ -2017,8 +1919,8 @@ button:disabled {
 }
 
 .slip-stamp {
-  display: inline-block;
-  padding: 6px 20px;
+  display: block;
+  padding: 10px 16px;
   color: var(--tone);
   border: 3px solid currentColor;
   border-radius: 10px;
@@ -2050,16 +1952,8 @@ button:disabled {
   }
 
   .slip-who > div {
-    grid-template-columns: 92px minmax(0, 1fr);
+    grid-template-columns: 108px minmax(0, 1fr);
     gap: 10px;
-  }
-
-  /* the label and the stamp do not fit side by side */
-  .slip-verdict {
-    flex-direction: column;
-    justify-content: center;
-    gap: 14px;
-    padding-bottom: 24px;
   }
 
   .slip-stamp {
@@ -2858,21 +2752,6 @@ button:disabled {
 
   .appstep .actions .link-btn {
     align-self: center;
-  }
-}
-
-/* while the long form is being filled, the character gets out of the way on a phone */
-@media (max-width: 900px) {
-  .hero.filling .hero-side {
-    padding-top: 12px;
-  }
-
-  .hero.filling .ill {
-    max-width: 170px;
-  }
-
-  .hero.filling .hero-main {
-    padding-top: 12px;
   }
 }
 

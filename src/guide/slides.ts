@@ -1,7 +1,6 @@
 // The slides of the how-to guide (วิธีใช้งาน, src/components/HowTo.tsx). The screenshots and the boxes they ring
 // come from guide/shoot.mjs: run it again after the candidate pages change.
 
-import type { Mood } from '../components/Illustration'
 import shots from './shots.json'
 
 export type Shot = keyof typeof shots
@@ -12,8 +11,6 @@ export type Slide = {
   title: string
   /** the page headline while this slide is shown */
   head: { lines: string[]; tail: string; hl: string }
-  mood: Mood
-  say: string
   shot: Shot
   /** where the phone screen starts on the screenshot (css px of a 390 px wide page) */
   top: number
@@ -23,18 +20,16 @@ export type Slide = {
 
 export const SLIDES: Slide[] = [
   {
-    title: 'เข้าสู่ระบบ',
-    head: { lines: ['ครั้งแรก เริ่มที่'], tail: '', hl: 'เข้าสู่ระบบ' },
-    mood: 'welcome',
-    say: 'เริ่มตรงนี้เลย!',
+    title: 'เช็คผลสัมภาษณ์',
+    head: { lines: ['ครั้งแรก เริ่มที่'], tail: '', hl: 'เช็คผลสัมภาษณ์' },
     shot: '01-login',
-    top: 360,
+    top: 311,
     rings: [
       { mark: 'fields', label: 'กรอกเลขบัตรและเบอร์โทร', side: 'above' },
-      { mark: 'login', label: 'กด "เข้าสู่ระบบ"', side: 'below' },
+      { mark: 'login', label: 'กด "ผลสัมภาษณ์"', side: 'below' },
     ],
     tips: [
-      { b: 'ไม่ต้องสมัครสมาชิก', t: 'ใช้เลขบัตรประชาชนและเบอร์โทรเดียวกับในใบสมัครฝึกงาน' },
+      { b: 'กรอกเลขบัตรและเบอร์โทร', t: 'ใช้เลขบัตรประชาชนและเบอร์โทรเดียวกับในใบสมัครฝึกงาน' },
       { b: 'ระบบจะแจ้งผลสัมภาษณ์ HR รอบที่ 1', t: 'ผ่านแล้วจึงจะกรอกใบสมัครและจองคิวได้' },
       { b: 'ตรวจใบสมัครให้ครบ', t: 'กรอกเฉพาะส่วนที่ยังขาด และเช็คอีเมลที่จะรับคำเชิญ Google Meet ให้ถูกต้อง' },
     ],
@@ -42,10 +37,8 @@ export const SLIDES: Slide[] = [
   {
     title: 'เลือกภาค',
     head: { lines: ['เลือกภาค'], tail: '', hl: 'ที่อยากฝึกงาน' },
-    mood: 'browse',
-    say: 'ดูบนการ์ดได้เลย',
     shot: '04-region',
-    top: 540,
+    top: 491,
     rings: [{ mark: 'pick', label: 'แตะการ์ดภาคที่ต้องการ', side: 'below' }],
     tips: [
       { b: 'การ์ดแต่ละภาคบอกข้อมูลไว้ครบ', t: 'ช่วงวันสัมภาษณ์ วันปิดรับจอง และจำนวนคิวที่ยังว่าง' },
@@ -55,10 +48,8 @@ export const SLIDES: Slide[] = [
   {
     title: 'เลือกวัน',
     head: { lines: ['เลือกวันสัมภาษณ์'], tail: '', hl: 'จากปฏิทิน' },
-    mood: 'tip',
-    say: 'จุดเขียวคือว่างนะ',
     shot: '05-date',
-    top: 640,
+    top: 591,
     rings: [
       { mark: 'day', label: 'แตะวันที่สะดวก', side: 'above' },
       { mark: 'next', label: 'กด "เลือกเวลา"', side: 'below-left' },
@@ -71,10 +62,8 @@ export const SLIDES: Slide[] = [
   {
     title: 'เลือกเวลา',
     head: { lines: ['เลือกเวลา'], tail: '', hl: 'ที่สะดวก' },
-    mood: 'present',
-    say: 'ขีดทับคือเต็มแล้ว',
     shot: '06-time',
-    top: 745,
+    top: 696,
     rings: [{ mark: 'slot', label: 'แตะเวลาที่สะดวก', side: 'above' }],
     tips: [
       { b: 'เวลาที่มีเส้นขีดทับ', t: 'แปลว่าคิวเต็มแล้ว ให้เลือกเวลาอื่น' },
@@ -84,10 +73,8 @@ export const SLIDES: Slide[] = [
   {
     title: 'ยืนยันการจอง',
     head: { lines: ['ตรวจรายละเอียด'], tail: 'แล้ว', hl: 'ยืนยันการจอง' },
-    mood: 'excited',
-    say: 'ตรวจก่อนกดนะ',
     shot: '07-confirm',
-    top: 800,
+    top: 789,
     rings: [
       { mark: 'ticket', label: 'ตรวจภาค วัน และเวลา', side: 'above' },
       { mark: 'confirm', label: 'กด "ยืนยันการจอง"', side: 'above' },
@@ -101,10 +88,8 @@ export const SLIDES: Slide[] = [
   {
     title: 'วันสัมภาษณ์',
     head: { lines: ['วันสัมภาษณ์'], tail: 'เข้าห้อง', hl: 'Google Meet' },
-    mood: 'happy',
-    say: 'เข้าก่อนเวลานะ',
     shot: '08-waiting',
-    top: 540,
+    top: 491,
     rings: [
       { mark: 'meet', label: 'ลิงก์ห้องสัมภาษณ์', side: 'below' },
       { mark: 'cancel', label: 'อยากเปลี่ยนวันหรือเวลา', side: 'above-left' },
@@ -118,10 +103,8 @@ export const SLIDES: Slide[] = [
   {
     title: 'ดูผลสัมภาษณ์',
     head: { lines: ['หลังสัมภาษณ์'], tail: '', hl: 'รอดูผลที่นี่' },
-    mood: 'bye',
-    say: 'โชคดีนะ!',
     shot: '10-result',
-    top: 418,
+    top: 0,
     rings: [],
     tips: [
       { b: 'ผลจะขึ้นในหน้านี้เอง', t: 'ทันทีที่ HR ประกาศผลของภาคที่คุณสมัคร' },

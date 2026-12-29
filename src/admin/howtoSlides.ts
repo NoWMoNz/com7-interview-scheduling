@@ -2,7 +2,6 @@
 // (HowToPage.tsx) and the 1920×1080 PNG cards (guide/staff.tsx). The screenshots, and the boxes the slides ring,
 // come from guide/staff-shoot.mjs (public/howto-staff/*.webp, ./howto-shots.json): run it again after these pages change.
 
-import type { Mood } from '../components/Illustration'
 import shots from './howto-shots.json'
 
 export type Box = { x: number; y: number; w: number; h: number }
@@ -22,14 +21,6 @@ export type StaffSlide = {
   view: Box
   rings: Ring[]
   tips?: Tip[]
-  /** what the HR area's helper (Mascot.tsx) says on this step, and how she looks while she says it */
-  coach: string
-  helper?: 'happy' | 'alert'
-  /** she waves: the step is about her */
-  wave?: boolean
-  /** the mascot on the PNG card */
-  mood: Mood
-  say: string
 }
 
 export const SHOT_W = shots.width
@@ -53,9 +44,6 @@ export const STAFF_SLIDES: StaffSlide[] = [
       { mark: 'fields', label: 'ชื่อผู้ใช้และรหัสผ่าน', side: 'left' },
       { mark: 'submit', label: 'กด "เข้าสู่ระบบ"', side: 'below' },
     ],
-    mood: 'welcome',
-    say: 'เริ่มตรงนี้เลย!',
-    coach: 'เริ่มจากชื่อผู้ใช้กับรหัสผ่านที่ HR ให้มาเลยค่ะ',
   },
   {
     step: 2,
@@ -69,9 +57,6 @@ export const STAFF_SLIDES: StaffSlide[] = [
       { mark: 'regions', label: 'ภาคที่สัมภาษณ์', side: 'left' },
       { mark: 'save', label: 'กด "บันทึก"', side: 'below' },
     ],
-    mood: 'present',
-    say: 'ใส่ครั้งเดียวพอ',
-    coach: 'ใส่อีเมล Google แล้วเลือกภาคที่ดูแลด้วยนะคะ',
   },
   {
     step: 3,
@@ -84,9 +69,6 @@ export const STAFF_SLIDES: StaffSlide[] = [
       { mark: 'calendar', label: 'ตัวเลขใต้วัน = จำนวนคิว', side: 'below' },
       { mark: 'live', label: 'คิวที่กำลังสัมภาษณ์', side: 'above-left' },
     ],
-    mood: 'curious',
-    say: 'ดูคิววันนี้กัน',
-    coach: 'ตัวเลขใต้วันในปฏิทิน คือจำนวนคิวของวันนั้นค่ะ',
   },
   {
     step: 4,
@@ -99,10 +81,6 @@ export const STAFF_SLIDES: StaffSlide[] = [
       { mark: 'meet', label: 'กด "เข้าห้อง Meet"', side: 'below' },
       { mark: 'menu', label: 'เลือกสถานะ', side: 'above' },
     ],
-    mood: 'excited',
-    say: 'กดเข้าห้องได้เลย',
-    coach: 'สัมภาษณ์เสร็จแล้ว อย่าลืมเปลี่ยนสถานะนะคะ',
-    helper: 'alert',
   },
   {
     step: 5,
@@ -115,9 +93,6 @@ export const STAFF_SLIDES: StaffSlide[] = [
       { mark: 'group', label: 'กดหัวข้อเพื่อเปิดหรือพับ', side: 'above' },
       { mark: 'files', label: 'ดูหรือดาวน์โหลดใบสมัคร', side: 'below' },
     ],
-    mood: 'present',
-    say: 'ดูใบสมัครก่อนนะ',
-    coach: 'อ่านใบสมัครก่อนเริ่ม จะคุยได้ลื่นขึ้นค่ะ',
   },
   {
     step: 6,
@@ -136,9 +111,5 @@ export const STAFF_SLIDES: StaffSlide[] = [
       { b: 'ผ่าน: ใส่ ID ร้านที่จะไปฝึกงาน', t: 'ชื่อร้านจะขึ้นใต้ช่องให้ตรวจว่าถูกร้าน' },
       { b: 'กด "บันทึกผล" ทุกครั้ง', t: 'ผู้สมัครจะเห็นผลเมื่อ HR ประกาศผลแล้วเท่านั้น' },
     ],
-    mood: 'happy',
-    say: 'อย่าลืมกดบันทึกนะ',
-    coach: 'ถ้าผ่าน ต้องใส่ ID ร้านด้วยนะคะ แล้วกดบันทึกผล',
-    helper: 'alert',
   },
 ]

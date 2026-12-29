@@ -84,7 +84,6 @@ await shot('s03-queue', {
   copy: live.locator('.adm-icon'),
   status: live.locator('.adm-select'),
   who: live.locator('.adm-q-who'),
-  helper: page.locator('.mascot-hit'),
 })
 
 // 4 · the status menu open on the row in the room now

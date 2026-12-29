@@ -12,8 +12,8 @@ import '@fontsource/ibm-plex-sans-thai/500.css'
 import '../src/index.css'
 import './guide.css'
 import './staff.css'
-import { Illustration } from '../src/components/Illustration'
 import { ADMIN_URL, SHOT_W, SITE, STAFF_SLIDES, shotMarks, type StaffSlide, type Tip } from '../src/admin/howtoSlides'
+import { Com7Mark } from '../src/components/Com7Mark'
 
 type Page = { kind: 'cover' } | ({ kind: 'step' } & StaffSlide)
 
@@ -108,8 +108,7 @@ function Cover() {
           สัมภาษณ์และบันทึกผล
           <br />
           <span className="hl">
-            <span className="hl-brush" />
-            <span className="hl-text">จบในเว็บเดียว</span>
+            จบในเว็บเดียว
           </span>
         </h1>
         <p>สำหรับผู้สัมภาษณ์ของแต่ละภาค ทำตาม 6 ขั้นนี้ได้เลย</p>
@@ -124,7 +123,7 @@ function Cover() {
       </div>
       <div className="s-cover-side">
         <div className="s-cover-ill">
-          <Illustration mood="wave" say="สวัสดีค่ะ!" />
+          <Com7Mark />
         </div>
         <div className="g-cover-url">
           <small>เข้าใช้งานได้ที่</small>
@@ -149,14 +148,13 @@ function PageView({ page, n }: { page: Page; n: number }) {
               <h1>
                 {page.title && `${page.title} `}
                 <span className="hl">
-                  <span className="hl-brush" />
-                  <span className="hl-text">{page.hl}</span>
+                  {page.hl}
                 </span>
               </h1>
             </div>
             {page.tips && <Tips tips={page.tips} />}
             <div className="s-ill">
-              <Illustration mood={page.mood} say={page.say} />
+              <Com7Mark />
             </div>
           </div>
           <div className="s-main">
