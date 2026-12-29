@@ -1,12 +1,15 @@
 import { motion } from 'framer-motion'
 import { Confetti } from '../components/Confetti'
 import type { EventDef } from '../events'
+import { realEmail } from '../application'
 import type { Result } from '../store'
 
 type Props = {
   email: string
   event: Pick<EventDef, 'name'>
   result: Result
+  /** where someone who passed goes */
+  shop?: string
   /** other events that can still be booked: only matters after a "fail" */
   hasOthers?: boolean
   onOther?: () => void
@@ -24,8 +27,9 @@ const PILL: Record<Tone, string> = {
   fail: 'ยังไม่ผ่านรอบนี้',
 }
 
-export function ResultStep({ email, event, result, hasOthers, onOther, preview }: Props) {
+export function ResultStep({ email, event, result, shop, hasOthers, onOther, preview }: Props) {
   const tone = toneOf(result)
+  const mail = realEmail(email)
 
   const title =
     tone === 'pass' ? 'ยินดีด้วย คุณผ่านการสัมภาษณ์' : tone === 'fail' ? 'ขอบคุณที่มาสัมภาษณ์กับเรา' : 'ผลของคุณอยู่ระหว่างพิจารณา'
@@ -34,12 +38,11 @@ export function ResultStep({ email, event, result, hasOthers, onOther, preview }
       ? `คุณผ่านการสัมภาษณ์${event.name} ขอบคุณที่สละเวลามาสัมภาษณ์กับเรา`
       : tone === 'fail'
         ? `รอบนี้คุณยังไม่ได้ไปต่อใน${event.name} เราขอบคุณที่สนใจร่วมงานกับ COM7 และหวังว่าจะได้พบกันอีก`
-        : `ทีม HR ยังพิจารณาผลของคุณอยู่ จะติดต่อกลับทางอีเมล ${email} เมื่อมีความคืบหน้า ตอนนี้ยังไม่ต้องทำอะไรเพิ่ม`
+        : `ทีม HR ยังพิจารณาผลของคุณอยู่ จะติดต่อกลับ${mail ? `ทางอีเมล ${mail}` : 'ทางเบอร์โทรของคุณ'} เมื่อมีความคืบหน้า ตอนนี้ยังไม่ต้องทำอะไรเพิ่ม`
 
-  const next = [
-    `ทีม HR จะส่งรายละเอียดขั้นตอนต่อไปไปที่อีเมล ${email}`,
-    'ตรวจกล่องอีเมลและโฟลเดอร์สแปมเป็นระยะ',
-  ]
+  const next = mail
+    ? [`ทีม HR จะส่งรายละเอียดขั้นตอนต่อไปไปที่อีเมล ${mail}`, 'ตรวจกล่องอีเมลและโฟลเดอร์สแปมเป็นระยะ']
+    : ['ทีม HR จะติดต่อแจ้งรายละเอียดขั้นตอนต่อไปทางเบอร์โทรของคุณ']
 
   return (
     <div className={`resultstep res-${tone}`} style={{ scrollMarginTop: 96 }}>
@@ -64,6 +67,11 @@ export function ResultStep({ email, event, result, hasOthers, onOther, preview }
         {tone === 'pass' && !preview && <Confetti />}
         <h3 className="res-title">{title}</h3>
         <p className="res-body">{body}</p>
+        {tone === 'pass' && shop && (
+          <p className="res-body">
+            ร้านที่ไปฝึกงาน <strong>{shop}</strong>
+          </p>
+        )}
       </motion.div>
 
       {tone === 'pass' && (

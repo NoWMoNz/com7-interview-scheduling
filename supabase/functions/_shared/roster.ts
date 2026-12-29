@@ -1,13 +1,13 @@
 // HR's applicant sheet (Google Sheets), read live as CSV: HR keeps updating it, so nothing is copied into the database.
 // The link lives in public.app_settings (key roster_csv_url), not in the code.
 // Columns are found by their header, so HR can add or move columns:
-//   เลขที่บัตรประชาชน… → who the person is · ภูมิภาคที่ฝึกงาน → the only region they may book · ผลสัมภาษณ์ → ไม่ผ่าน blocks them
+//   เลขที่บัตรประชาชน… → who the person is · ภูมิภาคที่ฝึกงาน → the only region they may book · ผลสัมภาษณ์ → only a pass may book
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { findByPhone, type SheetPerson } from './person.ts'
+import { findByPhone, pickRow, screening, type HrNotes, type SheetPerson } from './person.ts'
 
-export type RosterEntry = { listed: true; failed: boolean; region: string } | { listed: false }
+export type RosterEntry = { listed: true; region: string; result: string } | { listed: false }
 
-type Row = { region: string; result: string }
+type Row = { region: string; result: string; notes: HrNotes }
 
 const CACHE_MS = 60_000
 type Sheet = { rows: Map<string, Row>; people: Map<string, SheetPerson[]> }
@@ -78,18 +78,27 @@ async function load(admin: SupabaseClient): Promise<Sheet> {
     email: col((c) => c === 'ที่อยู่อีเมล'),
   }
 
-  const rows = new Map<string, Row>()
+  // HR's own interview notes; like the pre-fill columns, a renamed one is just left out
+  const noteCols: Record<Exclude<keyof HrNotes, 'result'>, number> = {
+    score: col((c) => c === 'คะแนนสรุป'),
+    ta: col((c) => c === 'TA สัมภาษณ์'),
+    personality: col((c) => c === 'บุคลิก'),
+    fit: col((c) => c === 'เหมาะสมร้าน'),
+    detail: col((c) => c === 'รายละเอียดสัมภาษณ์เพิ่มเติม'),
+  }
+
+  const submitted = new Map<string, Row[]>()
   const people = new Map<string, SheetPerson[]>()
   for (const r of body) {
     const id = digits(r[idCol] ?? '')
     if (!id) continue
     const person = Object.fromEntries(Object.entries(cols).map(([k, i]) => [k, clean(r[i] ?? '')])) as SheetPerson
     people.set(id, [...(people.get(id) ?? []), person])
-    const row = { region: clean(r[regionCol] ?? ''), result: clean(r[resultCol] ?? '') }
-    // someone who filled the form twice: the newest row HR has worked on wins (rows are in submission order)
-    const had = rows.get(id)
-    if (!had || row.region || row.result || (!had.region && !had.result)) rows.set(id, row)
+    const result = clean(r[resultCol] ?? '')
+    const notes = { result, ...Object.fromEntries(Object.entries(noteCols).map(([k, i]) => [k, clean(r[i] ?? '')])) } as HrNotes
+    submitted.set(id, [...(submitted.get(id) ?? []), { region: clean(r[regionCol] ?? ''), result, notes }])
   }
+  const rows = new Map([...submitted].map(([id, all]) => [id, pickRow(all)]))
   cache = { at: Date.now(), rows, people }
   return cache
 }
@@ -98,18 +107,31 @@ async function load(admin: SupabaseClient): Promise<Sheet> {
 export async function lookupRoster(admin: SupabaseClient, nationalId: string): Promise<RosterEntry> {
   const row = (await load(admin)).rows.get(digits(nationalId))
   if (!row) return { listed: false }
-  return { listed: true, failed: row.result.includes('ไม่ผ่าน'), region: row.region }
+  return { listed: true, region: row.region, result: row.result }
 }
 
-/** that person's own sheet answers, only when the phone number on them matches; throws when the sheet cannot be read */
+/** HR's interview notes on this ID, null when the sheet does not have it; throws when the sheet cannot be read */
+export async function findNotes(admin: SupabaseClient, nationalId: string): Promise<HrNotes | null> {
+  return (await load(admin)).rows.get(digits(nationalId))?.notes ?? null
+}
+
+/** that person's own sheet answers (and every phone they gave), only when this phone is on one; throws when the sheet cannot be read */
 export async function findPerson(admin: SupabaseClient, nationalId: string, phone: string) {
-  return findByPhone((await load(admin)).people.get(digits(nationalId)) ?? [], phone)
+  const all = (await load(admin)).people.get(digits(nationalId)) ?? []
+  const person = findByPhone(all, phone)
+  return person ? { person, phones: all.map((p) => p.phone) } : null
 }
 
-/** remember what the sheet said, so book_slot can trust it for the next few minutes */
+/** remember what the sheet said, so book_slot can trust it for the next few minutes; throws when it could not be saved */
 export async function saveRosterStatus(admin: SupabaseClient, email: string, entry: RosterEntry) {
-  const row = entry.listed
-    ? { email, listed: true, failed: entry.failed, region: entry.region, checked_at: new Date().toISOString() }
-    : { email, listed: false, failed: false, region: '', checked_at: new Date().toISOString() }
-  await admin.from('roster_status').upsert(row)
+  const result = entry.listed ? screening(entry.result) : 'waiting'
+  const { error } = await admin.from('roster_status').upsert({
+    email,
+    listed: entry.listed,
+    failed: result === 'failed',
+    passed: result === 'pass',
+    region: entry.listed ? entry.region : '',
+    checked_at: new Date().toISOString(),
+  })
+  if (error) throw error
 }

@@ -1,11 +1,14 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { dateKey, formatLong, formatShort, today } from '../data'
 import { interviewDays } from '../events'
 import { Dropdown } from './Dropdown'
-import { applicationGroups } from '../application'
+import { applicationGroups, contactEmail, realEmail } from '../application'
+import type { HrNotes } from '../../supabase/functions/_shared/person'
 import { ApplicationSheet } from './ApplicationSheet'
-import { downloadResume as fetchResume, isAnnounced, linkFor, findShop, moveBooking, noLinkLabel, parseKey, reviewAccount, shortLink, slotsForEvent, updateBooking, useStore, type Booking, type InterviewStatus, type Result, type Role, type Shop } from '../store'
+import { overQuota, quotaLine, type Quota } from '../quota'
+import { Confirm } from './Confirm'
+import { downloadResume as fetchResume, isAnnounced, linkFor, findHrNotes, findQuota, findShop, moveBooking, noLinkLabel, parseKey, reviewAccount, shortLink, slotsForEvent, updateBooking, useStore, type Booking, type InterviewStatus, type Result, type Role, type Shop } from '../store'
 import { INTERVIEW_LABEL, INTERVIEW_STATUSES, NEEDS_REASON, RESULTS, RESULT_LABEL, formatPhone, formatStamp, initial } from './labels'
 import { IcClose } from './icons'
 import { Segmented } from './Segmented'
@@ -19,7 +22,14 @@ type Props = {
   role: Role
 }
 
-export function CandidateDrawer({ email, store, onClose, toast, role }: Props) {
+export function CandidateDrawer({ email, store, onClose: leave, toast, role }: Props) {
+  // a decision being checked is not saved yet: closing now would lose it, or ask "over quota?" on a closed drawer
+  const busyRef = useRef(false)
+  const onClose = useCallback(() => {
+    if (busyRef.current) toast('กำลังเช็คโควต้าร้าน รอสักครู่')
+    else leave()
+  }, [leave, toast])
+
   useEffect(() => {
     if (!email) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -52,7 +62,7 @@ export function CandidateDrawer({ email, store, onClose, toast, role }: Props) {
             transition={{ type: 'spring', stiffness: 320, damping: 36 }}
           >
             {/* keyed so the decision form resets when another candidate opens */}
-            <DrawerBody key={account.email} email={account.email} store={store} onClose={onClose} toast={toast} role={role} />
+            <DrawerBody key={account.email} email={account.email} store={store} onClose={onClose} busyRef={busyRef} toast={toast} role={role} />
           </motion.aside>
         </>
       )}
@@ -63,7 +73,7 @@ export function CandidateDrawer({ email, store, onClose, toast, role }: Props) {
 /** the file names every shop "ID9 : BN-Zeer-…": the ID is shown on its own sign, so the name leaves that prefix out */
 const plainShopName = (name: string) => name.replace(/^ID\d+\s*:\s*/i, '')
 
-function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'> & { email: string }) {
+function DrawerBody({ email, store, onClose, busyRef, toast, role }: Omit<Props, 'email'> & { email: string; busyRef: RefObject<boolean> }) {
   const a = store.accounts.find((x) => x.email.toLowerCase() === email.toLowerCase())!
   const b = store.bookings.find((x) => x.email.toLowerCase() === email.toLowerCase())
   const ev = b && store.events.find((e) => e.id === b.eventId)
@@ -73,8 +83,24 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
   const [err, setErr] = useState<string | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const [sheet, setSheet] = useState(false)
+  // what HR noted at their own interview, read from the applicant sheet as the drawer opens
+  const [hr, setHr] = useState<HrNotes | null>(null)
+  useEffect(() => {
+    void findHrNotes(email).then(setHr)
+  }, [email])
+  const hrRows = (
+    [
+      ['ผล', hr?.result],
+      ['คะแนน', hr?.score],
+      ['ผู้สัมภาษณ์', hr?.ta],
+      ['บุคลิก', hr?.personality],
+      ['เหมาะสมร้าน', hr?.fit],
+      ['บันทึก', hr?.detail],
+    ] as const
+  ).filter(([, v]) => v)
   const [moving, setMoving] = useState(false)
   const app = store.applications.find((x) => x.email.toLowerCase() === email.toLowerCase())
+  const mail = app ? contactEmail(app) : realEmail(a.email)
   // the application is long: parts fold, and only the job part is open to start with
   const groups = app
     ? [
@@ -123,18 +149,62 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
     (needsReason && reason.trim() !== (a.reason ?? '').trim()) ||
     (isPass && wanted !== (a.store?.id ?? ''))
 
-  const save = () => {
+  const found = isPass && shop && shop !== 'checking' ? shop : undefined
+  const foundId = found?.id
+  // the shop's places, read back under its name; asked again on save, since others fill them too
+  const [places, setPlaces] = useState<{ id: string; q: Quota | undefined } | null>(null)
+  useEffect(() => {
+    if (foundId) void findQuota(foundId, email).then((q) => setPlaces({ id: foundId, q }))
+  }, [foundId, email])
+  const quota = found && places?.id === found.id ? places.q : undefined
+  const full = !!quota && overQuota(quota) !== null
+
+  // a save waits for the places: what was on the form when it was pressed, to drop it if the form moved on meanwhile
+  const form = JSON.stringify([result, wanted, reason])
+  const latestForm = useRef(form)
+  useEffect(() => {
+    latestForm.current = form
+  }, [form])
+  const [checking, setChecking] = useState(false)
+  // the heading of the "over quota?" question while it is open
+  const [ask, setAsk] = useState<string | null>(null)
+  const [asked, setAsked] = useState('') // kept while the dialog fades out
+  const closeAsk = useCallback(() => setAsk(null), [])
+
+  const commit = () => {
+    reviewAccount(a.email, result, needsReason ? reason.trim() : '', found)
+    setAsk(null)
+    setErr(null)
+    toast(`บันทึกผล “${RESULT_LABEL[result]}” ให้${a.name}แล้ว`)
+  }
+
+  const save = async () => {
     if (needsReason && !reason.trim()) {
       setErr(`กรุณาระบุเหตุผลที่${result === 'fail' ? 'ไม่ผ่าน' : 'ผ่าน'}`)
       return
     }
-    if (isPass && (!shop || shop === 'checking')) {
+    if (!isPass) return commit()
+    if (!found) {
       setErr(shop === 'checking' ? 'กำลังค้นหาร้าน รอสักครู่แล้วบันทึกอีกครั้ง' : 'กรุณากรอก ID ร้านที่มีอยู่ในรายชื่อ')
       return
     }
-    reviewAccount(a.email, result, needsReason ? reason.trim() : '', isPass && shop && shop !== 'checking' ? shop : undefined)
-    setErr(null)
-    toast(`บันทึกผล “${RESULT_LABEL[result]}” ให้${a.name}แล้ว`)
+    // already passed at this shop: the place is theirs, editing the reason asks nothing
+    if (saved === 'pass' && a.store?.id === found.id) return commit()
+    setChecking(true)
+    busyRef.current = true
+    const q = await findQuota(found.id, a.email)
+    busyRef.current = false
+    setChecking(false)
+    if (latestForm.current !== form) return
+    if (!q) {
+      setErr('เช็คโควต้าร้านไม่ได้ตอนนี้ ตรวจอินเทอร์เน็ตแล้วกดบันทึกอีกครั้ง')
+      return
+    }
+    setPlaces({ id: found.id, q })
+    const over = overQuota(q)
+    if (!over) return commit()
+    setAsked(over)
+    setAsk(over)
   }
 
   const link = b ? linkFor(b) : ''
@@ -160,9 +230,7 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
           <dt>เบอร์โทร</dt>
           <dd>{a.phone ? <a href={`tel:${a.phone}`}>{formatPhone(a.phone)}</a> : '—'}</dd>
           <dt>อีเมล</dt>
-          <dd>
-            <a href={`mailto:${a.email}`}>{a.email}</a>
-          </dd>
+          <dd>{mail ? <a href={`mailto:${mail}`}>{mail}</a> : '—'}</dd>
         </dl>
       </section>
 
@@ -215,6 +283,20 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
           <p className="adm-dim">ยังไม่มีใบสมัคร</p>
         )}
       </section>
+
+      {hrRows.length > 0 && (
+        <section className="adm-sec">
+          <h3>ผลรอบ HR</h3>
+          <dl className="adm-dl">
+            {hrRows.map(([k, v]) => (
+              <Fragment key={k}>
+                <dt>{k}</dt>
+                <dd className="adm-pre">{v}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </section>
+      )}
 
       <section className="adm-sec">
         <h3>การสัมภาษณ์</h3>
@@ -340,7 +422,7 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
               </label>
 
               {/* the field's note: always one line, so the form keeps its height while the ID is typed */}
-              <p className={`adm-shopnote ${shopKind}`} aria-live="polite">
+              <p className={`adm-shopnote ${shopKind} ${full ? 'full' : ''}`} aria-live="polite">
                 {shopKind === 'idle' ? (
                   'ใส่ ID ร้าน แล้วชื่อร้านจะขึ้นให้ตรวจตรงนี้'
                 ) : shopKind === 'wait' ? (
@@ -353,6 +435,7 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
                     <span>
                       <strong>{plainShopName(shop.name)}</strong>
                       {shop.bu && ` · ${shop.bu}`}
+                      {quota && <span className="adm-shopquota">{quotaLine(quota)}</span>}
                     </span>
                   </>
                 ) : (
@@ -409,7 +492,7 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
         )}
 
         <div className="adm-save">
-          <button className="btn-brand" onClick={save} disabled={!dirty}>
+          <button className="btn-brand" onClick={() => void save()} disabled={!dirty || checking}>
             บันทึกผล
           </button>
           {dirty ? (
@@ -418,6 +501,9 @@ function DrawerBody({ email, store, onClose, toast, role }: Omit<Props, 'email'>
             a.reviewedAt && <small className="adm-dim">บันทึกล่าสุด {formatStamp(a.reviewedAt)}</small>
           )}
         </div>
+        <Confirm open={ask !== null} title={asked} confirmLabel="ยืนยัน" cancelLabel="ไม่" onConfirm={commit} onCancel={closeAsk}>
+          คุณจะรับเกินโควต้าใช่ไหม
+        </Confirm>
       </section>
     </div>
   )

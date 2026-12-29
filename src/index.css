@@ -1927,6 +1927,183 @@ button:disabled {
   justify-content: flex-end;
 }
 
+/* the one address that gets the candidate into the interview */
+.mail-key {
+  padding: 18px 18px 20px;
+  background: rgba(255, 207, 107, 0.08);
+  border: 2px solid #ffcf6b;
+  border-radius: 12px;
+}
+
+.mail-key.bad {
+  border-color: #ff9d9d;
+}
+
+.mail-key-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-size: 17px;
+}
+
+.mail-key-head b {
+  font-weight: 500;
+}
+
+.mail-key-head span {
+  padding: 3px 12px;
+  background: #ffcf6b;
+  color: var(--ink);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mail-key-why {
+  margin: 0 0 14px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* HR's first interview as a result slip: the facts above the tear line, the stamped verdict below it */
+.slip {
+  --tone: #ffcf6b;
+  position: relative;
+  margin: 18px 0 16px;
+  background: var(--field);
+  border-radius: 14px;
+}
+
+.slip-pass {
+  --tone: var(--ok);
+}
+
+.slip-fail {
+  --tone: #ff9d9d;
+}
+
+.slip dl,
+.slip dd {
+  margin: 0;
+}
+
+.slip dt {
+  color: var(--on-dark-2);
+  font-size: 14px;
+}
+
+.slip-who {
+  display: grid;
+  gap: 12px;
+  padding: 22px 24px 24px;
+}
+
+.slip-who > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+}
+
+.slip-who dd {
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.slip-who > div:first-child dd {
+  font-family: var(--display);
+  font-size: 21px;
+}
+
+.slip-verdict {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 108px;
+  padding: 20px 28px 20px 24px;
+  border-top: 2px dashed rgba(255, 255, 255, 0.2);
+}
+
+/* the bites out of both ends of the tear line */
+.slip-verdict::before,
+.slip-verdict::after {
+  content: '';
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  background: var(--card);
+  border-radius: 50%;
+}
+
+.slip-verdict::before {
+  left: -11px;
+}
+
+.slip-verdict::after {
+  right: -11px;
+}
+
+.slip-stamp {
+  display: inline-block;
+  padding: 6px 20px;
+  color: var(--tone);
+  border: 3px solid currentColor;
+  border-radius: 10px;
+  outline: 1.5px solid currentColor;
+  outline-offset: 3px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 26px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.slip-note {
+  margin-bottom: 20px;
+}
+
+.slip-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+@media (max-width: 480px) {
+  .slip-who,
+  .slip-verdict {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .slip-who > div {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  /* the label and the stamp do not fit side by side */
+  .slip-verdict {
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    padding-bottom: 24px;
+  }
+
+  .slip-stamp {
+    font-size: 23px;
+  }
+}
+
 /* ------------------------------------------------------- application form */
 
 .field textarea {

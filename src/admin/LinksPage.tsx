@@ -179,7 +179,7 @@ export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props)
                           <input type="checkbox" checked={on} onChange={() => toggle(b.email)} />
                           <span className="adm-q-code">A{String(b.queue).padStart(2, '0')}</span>
                           <span className="adm-links-time">{b.time}</span>
-                          <span className="adm-links-who">{p?.name ?? b.email}</span>
+                          <span className="adm-links-who">{p?.name ?? 'ผู้สมัคร'}</span>
                         </label>
                         {link ? (
                           <a className="adm-links-url" href={link} target="_blank" rel="noreferrer" title={link}>
@@ -196,7 +196,7 @@ export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props)
                             className="adm-link"
                             onClick={() => {
                               setLinks([b.email], undefined)
-                              toast(`${p?.name ?? b.email}: กลับไปใช้ลิงก์อัตโนมัติ`)
+                              toast(`${p?.name ?? 'ผู้สมัคร'}: กลับไปใช้ลิงก์อัตโนมัติ`)
                             }}
                           >
                             คืนค่าอัตโนมัติ

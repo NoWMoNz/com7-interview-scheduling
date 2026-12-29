@@ -99,9 +99,9 @@ export function MyApplication({ email, booking, event, result, application, meet
       toast('อัปโหลดเรซูเม่ไม่สำเร็จ ลองอีกครั้ง')
       return
     }
-    saveApplication(email, { ...draft, email })
+    const saved = await saveApplication(email, { ...draft, email })
     setBusy(false)
-    leaveEdit(true)
+    if (saved) leaveEdit(true) // otherwise the form stays, with everything typed into it
   }
 
   const getResume = async () => {
@@ -134,7 +134,7 @@ export function MyApplication({ email, booking, event, result, application, meet
             onChange={setDraft}
             resumeFile={resumeFile}
             onResumeFile={setResumeFile}
-            onBack={() => leaveEdit(false)}
+            onBack={() => !busy && leaveEdit(false)}
             onMood={onMood}
             onNext={() => void save()}
           />

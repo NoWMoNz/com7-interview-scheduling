@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { contactEmail, realEmail } from './application'
 import { Header } from './components/Header'
 import { Headline } from './components/Headline'
 import { Illustration, type Mood, type Stage } from './components/Illustration'
@@ -10,7 +11,7 @@ import { MyApplication } from './components/MyApplication'
 import { Faq } from './components/Faq'
 import { HowTo } from './components/HowTo'
 import { SLIDES } from './guide/slides'
-import { LoginStep } from './steps/LoginStep'
+import { LoginStep, type EntryMode } from './steps/LoginStep'
 import { EventStep, type RosterView } from './steps/EventStep'
 import { DateStep } from './steps/DateStep'
 import { TimeStep } from './steps/TimeStep'
@@ -81,7 +82,11 @@ function landingFor(email: string) {
 /** a reload keeps the session: if someone was signed in, start from where they would be after signing in */
 function restore() {
   const user = restoredCandidate()
-  return user ? { user, land: landingFor(user.email) } : null
+  if (!user) return null
+  const land = landingFor(user.email)
+  // until the application is finished (the consent is its last answer) they come in through the form again
+  if (!land && !findApplication(user.email)?.pdpa) return null
+  return { user, land }
 }
 
 export default function App() {
@@ -97,12 +102,12 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [oops, setOops] = useState(false)
   const [stage, setStage] = useState<Stage | null>(null) // the face for the part of the registration form being filled
-  const [registering, setRegistering] = useState(false)
+  const [entry, setEntry] = useState<{ mode: EntryMode; name: string }>({ mode: 'login', name: '' })
   // a page opened from the header, shown in place of the booking steps ('regions' is the list a visitor browses before signing in)
   const [panel, setPanel] = useState<Panel | null>(null)
   // the slide the how-to guide is on (kept while the guide is closed, so it reopens where it was left)
   const [howto, setHowto] = useState(0)
-  const { bookings, events, accounts } = useStore()
+  const { bookings, events, accounts, applications } = useStore()
   // what HR's applicant sheet allows this candidate (read again each time they come to pick a region)
   const [roster, setRoster] = useState<RosterView>({ status: 'checking' })
   const [, setTick] = useState(0) // forces a re-render as the clock moves (announcements, interview times)
@@ -110,13 +115,17 @@ export default function App() {
   // HR may attach a different link at any time; this follows it live
   const booking = user ? bookings.find((b) => b.email.toLowerCase() === user.email.toLowerCase()) : undefined
   const filed = user ? findApplication(user.email) : undefined
-  const applicationNote = filed ? (filed.resume ? `แนบเรซูเม่ ${filed.resume.name}` : 'ระบบสร้างเป็น PDF ให้จากข้อมูลที่กรอก') : undefined
+  const mailTo = filed ? contactEmail(filed) : realEmail(user?.email ?? '')
+  const applicationNote = filed ?(filed.resume ? `แนบเรซูเม่ ${filed.resume.name}` : 'ระบบสร้างเป็น PDF ให้จากข้อมูลที่กรอก') : undefined
   const meet = booking ? linkFor(booking) : ''
   const meetWaiting = noLinkLabel(booking)
 
   // results: the event this person booked, HR's decision, and whether it has been announced yet
   const bookedEvent = booking ? events.find((e) => e.id === booking.eventId) : undefined
-  const result: Result = (user && accounts.find((a) => a.email.toLowerCase() === user.email.toLowerCase())?.result) || 'pending'
+  const account = user ? accounts.find((a) => a.email.toLowerCase() === user.email.toLowerCase()) : undefined
+  const result: Result = account?.result || 'pending'
+  // the file names every shop "ID9 : BN-Zeer-…": the candidate reads the name without the number
+  const shop = account?.store?.name.replace(/^ID\d+\s*:\s*/i, '')
   const announced = isAnnounced(bookedEvent) // reads the clock; the timer below re-renders when a scheduled time arrives
   // if HR takes the results back while the result is open, the waiting room shows again
   // a result opens for someone once HR has decided, or once an undecided person has actually interviewed
@@ -170,7 +179,6 @@ export default function App() {
     setDate(null)
     setSlot(null)
     setNote('')
-    setRegistering(false)
     setStage(null)
     setPanel(null)
     setStep(0)
@@ -184,7 +192,6 @@ export default function App() {
     const late = restore()
     if (!late) return
     setUser(late.user)
-    setRegistering(false)
     if (late.land) {
       setEventId(late.land.eventId)
       setDate(late.land.date)
@@ -192,7 +199,7 @@ export default function App() {
       setNote(late.land.note)
     }
     setStep(late.land?.step ?? 1)
-  }, [user, accounts, bookings])
+  }, [user, accounts, bookings, applications])
 
   // the applicant sheet changes all the time: read it whenever the candidate comes to pick a region
   const rosterFor = useRef<string | null>(null)
@@ -250,7 +257,7 @@ export default function App() {
     () => [
       {
         id: 'login',
-        title: 'เข้าสู่ระบบ / สมัครสมาชิก',
+        title: 'เข้าสู่ระบบ',
         summary: user ? `คุณ${user.name}` : undefined,
         content: (
           <LoginStep
@@ -258,17 +265,17 @@ export default function App() {
               setPanel('howto')
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
-            onModeChange={(m) => setRegistering(m === 'register')}
+            onModeChange={(mode, name) => setEntry({ mode, name })}
             onMood={setStage}
             onFail={() => {
               setOops(true)
               window.setTimeout(() => setOops(false), 2400)
             }}
-            onSuccess={(u, kind) => {
+            onSuccess={(u) => {
               setUser(u)
-              setRegistering(false)
+              setStage(null)
               // already booked? go straight back to the waiting room
-              const land = kind === 'login' ? landingFor(u.email) : null
+              const land = landingFor(u.email)
               if (land) {
                 setEventId(land.eventId)
                 setDate(land.date)
@@ -281,7 +288,7 @@ export default function App() {
                 return
               }
               setStep(1)
-              toast(kind === 'register' ? 'สมัครสมาชิกสำเร็จ ยินดีต้อนรับ' : 'เข้าสู่ระบบสำเร็จ')
+              toast('เข้าสู่ระบบสำเร็จ')
             }}
           />
         ),
@@ -413,7 +420,7 @@ export default function App() {
               // the application was filled at registration; the booking adds which position it is for
               const filled = findApplication(user.email)
               if (filled) {
-                saveApplication(user.email, {
+                void saveApplication(user.email, {
                   ...filled,
                   positionType: event.name,
                   positionApplied: '',
@@ -471,11 +478,11 @@ export default function App() {
         id: 'result',
         title: 'ประกาศผล',
         content: bookedEvent && user && resultOpen && (
-          <ResultStep email={user.email} event={bookedEvent} result={result} hasOthers={othersOpen} onOther={() => setStep(1)} />
+          <ResultStep email={mailTo} shop={shop} event={bookedEvent} result={result} hasOthers={othersOpen} onOther={() => setStep(1)} />
         ),
       },
     ],
-    [user, event, eventId, events, date, slot, note, applicationNote, toast, meet, meetWaiting, bookedEvent, resultOpen, result, othersOpen, scheduledAt, booking?.status, roster, loadRoster, cancelAsking],
+    [user, mailTo, event, eventId, events, date, slot, note, applicationNote, toast, meet, meetWaiting, bookedEvent, resultOpen, result, shop, othersOpen, scheduledAt, booking?.status, roster, loadRoster, cancelAsking],
   )
 
   const section = sectionOf(step)
@@ -520,11 +527,17 @@ export default function App() {
       : step === WAIT && waitHeadline
         ? waitHeadline
         : step === 0
-      ? registering
-        ? stage
-          ? { key: 'apply', lines: ['กรอกใบสมัครให้ครบ'], tail: 'แล้วไป', hl: 'เลือกวันสัมภาษณ์' }
-          : { key: 'register', lines: ['สมัครสมาชิกเพื่อนัด'], tail: '', hl: 'สัมภาษณ์ฝึกงาน' }
-        : { key: 'login', lines: ['เข้าสู่ระบบเพื่อนัด'], tail: '', hl: 'สัมภาษณ์ฝึกงาน' }
+      ? entry.mode === 'passed'
+        ? { key: 'screen-pass', lines: [`ยินดีด้วยคุณ${entry.name}`], tail: 'คุณผ่าน', hl: 'รอบที่ 1 แล้ว' }
+        : entry.mode === 'profile'
+        ? { key: 'apply', lines: ['ตรวจใบสมัครให้ครบ'], tail: 'แล้วไป', hl: 'เลือกวันสัมภาษณ์' }
+        : entry.mode === 'waiting'
+          ? { key: 'screen-wait', lines: [`ผลสัมภาษณ์ของคุณ${entry.name}`], tail: 'รอบที่ 1 ', hl: 'รอพิจารณา' }
+          : entry.mode === 'failed'
+            ? { key: 'screen-fail', lines: [`ขอบคุณคุณ${entry.name} ที่มาสัมภาษณ์`], tail: 'รอบที่ 1 ', hl: 'ยังไม่ผ่าน' }
+            : entry.mode === 'contact'
+              ? { key: 'screen-contact', lines: [`คุณ${entry.name}`], tail: 'กรุณา', hl: 'ติดต่อ HR' }
+              : { key: 'login', lines: ['เข้าสู่ระบบเพื่อนัด'], tail: '', hl: 'สัมภาษณ์ฝึกงาน' }
       : step === 1 || !event
         ? { key: 'pick', lines: [`สวัสดีคุณ${user?.name ?? ''} สนใจฝึกงานกับเรา`], tail: 'ใน', hl: 'ภาคไหนดี' }
         : step < WAIT || !date
@@ -561,9 +574,9 @@ export default function App() {
           : step === 0
       ? oops
         ? 'oops'
-        : registering
+        : entry.mode === 'profile'
           ? (stage?.mood ?? 'welcome')
-          : 'wave'
+          : ({ login: 'wave', passed: 'cheer', waiting: 'hope', failed: 'comfort', contact: 'curious' } as const)[entry.mode]
       : (['wave', 'browse', 'think', 'focus', 'excited', 'happy'] as const)[step]
 
   // each header page has its own reaction. "My application" follows where the candidate stands (the same faces as the waiting room
@@ -588,14 +601,14 @@ export default function App() {
   const say = view
     ? view === 'mine'
       ? stage
-        ? 'แก้ได้เลยนะ' // the form's own lines are about signing up; here she just cheers the edit on
+        ? 'แก้ได้เลยนะ' // the form's own lines are about filling it in; here she just cheers the edit on
         : mineSay
       : view === 'regions'
         ? 'ดูได้เลยนะ!'
         : view === 'howto'
           ? SLIDES[howto].say
           : undefined
-    : step === 0 && registering
+    : step === 0 && entry.mode === 'profile'
       ? stage?.say
       : askingCancel
         ? 'จะไปแล้วเหรอ…'
@@ -603,9 +616,9 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header user={user} active={view ?? (user && step === 1 ? 'regions' : null)}onMyApplication={openMine} onPickRegion={pickRegion} onFaq={() => openPanel('faq')} onHowTo={() => openPanel('howto')} onLogout={() => void logout()} />
+      <Header user={user} mail={mailTo} active={view ?? (user && step === 1 ? 'regions' : null)} onMyApplication={openMine} onPickRegion={pickRegion} onFaq={() => openPanel('faq')} onHowTo={() => openPanel('howto')} onLogout={() => void logout()} />
 
-      <main className={`hero ${!view && step === 0 && registering && stage ? 'filling' : ''}`}>
+      <main className={`hero ${!view && step === 0 && entry.mode === 'profile' && stage ? 'filling' : ''}`}>
         <section className="hero-main">
           <Headline phaseKey={headline.key} lines={headline.lines} tail={headline.tail} highlight={headline.hl} />
 
@@ -645,7 +658,7 @@ export default function App() {
                     setHowto(0)
                     window.scrollTo({ top: 0, behavior: 'smooth' })
                   }}
-                  doneLabel={!user ? 'เริ่มสมัครเลย' : booking ? 'กลับไปดูคิวของฉัน' : 'ไปจองคิวเลย'}
+                  doneLabel={!user ? 'เข้าสู่ระบบเลย' : booking ? 'กลับไปดูคิวของฉัน' : 'ไปจองคิวเลย'}
                 />
               ) : view === 'regions' ? (
                 <div className="mypage">

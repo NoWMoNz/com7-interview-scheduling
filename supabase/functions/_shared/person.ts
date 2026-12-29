@@ -32,6 +32,40 @@ export type Prefill = {
   zones: string
 }
 
+/** what HR's ผลสัมภาษณ์ cell means: only "pass" goes on to book; "contact" = withdrew, did not come, or unreadable */
+export type Screening = 'pass' | 'waiting' | 'failed' | 'contact'
+
+export function screening(result: string): Screening {
+  const r = result.replace(/[\s\u200B-\u200D\uFEFF]/g, '')
+  if (!r) return 'waiting'
+  if (r.includes('ไม่ผ่าน')) return 'failed'
+  if (r.includes('สละ') || r.includes('ไม่เข้า')) return 'contact'
+  return r.includes('ผ่าน') ? 'pass' : 'contact'
+}
+
+/**
+ * someone who filled HR's form more than once (rows are in submission order): the newest row with a result says how it
+ * went, and the newest row with a region says where they may book. HR may have filled them in on different rows.
+ */
+export function pickRow<T extends { region: string; result: string }>(rows: T[]): T {
+  const newest = [...rows].reverse()
+  const base = newest.find((r) => r.result) ?? newest[0]
+  return { ...base, region: newest.find((r) => r.region)?.region ?? '' }
+}
+
+/** the candidate's own result slip from HR's first interview; `absent` is set when they did not take part */
+export type Slip = { name: string; school: string; ta: string; absent: string }
+
+/** what HR noted at their own interview, shown to the interviewer. Of these only the TA's name is also on the candidate's slip. */
+export type HrNotes = {
+  result: string
+  score: string
+  ta: string
+  personality: string
+  fit: string
+  detail: string
+}
+
 /** digits only; a spreadsheet that dropped the leading 0 gets it back */
 export function phoneDigits(s: string): string {
   const d = s.replace(/\D/g, '')

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Copy, Video } from '../components/icons'
+import { realEmail } from '../application'
 import { dateKey, interviewDateTime } from '../data'
 import { linkFor, noLinkLabel, updateBooking, useStore, type Account, type InterviewStatus } from '../store'
-import { INTERVIEW_LABEL, INTERVIEW_STATUSES } from './labels'
+import { INTERVIEW_LABEL, INTERVIEW_STATUSES, formatPhone } from './labels'
 import { DayCalendar, DayHeading, useDayCounts } from './DayCalendar'
 import { Dropdown, type DropdownOption } from './Dropdown'
 import { EventSelect } from './EventSelect'
@@ -78,7 +79,7 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
   const rows = ofDay.filter(
     (b) =>
       (filter === 'all' || b.status === filter) &&
-      (!needle || (person(b.email)?.name ?? b.email).toLowerCase().includes(needle)),
+      (!needle || (person(b.email)?.name ?? realEmail(b.email)).toLowerCase().includes(needle)),
   )
 
   const count = (s: InterviewStatus) => ofDay.filter((b) => b.status === s).length
@@ -191,10 +192,10 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
                         <button className="adm-q-who" onClick={() => onOpen(b.email)}>
                           <span className="adm-q-line">
                             <span className="adm-q-code">A{String(b.queue).padStart(2, '0')}</span>
-                            <strong>{p?.name ?? b.email}</strong>
+                            <strong>{p?.name ?? 'ผู้สมัคร'}</strong>
                             {when === 'live' && <em className="adm-q-now">กำลังสัมภาษณ์</em>}{' '}
                           </span>
-                          <small>{[p?.university, p?.major].filter(Boolean).join(' · ') || b.email}</small>
+                          <small>{[p?.university, p?.major].filter(Boolean).join(' · ') || realEmail(b.email) || formatPhone(p?.phone ?? '')}</small>
                           <small className="adm-q-ev">{eventOf(b.eventId)?.name ?? 'ไม่พบอีเวนต์'}</small>
                           {b.note && <small className="adm-q-note">“{b.note}”</small>}
                         </button>
@@ -208,7 +209,7 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
                               </a>
                               <button
                                 className="adm-icon sm"
-                                aria-label={`คัดลอกลิงก์ Meet ของ ${p?.name ?? b.email}`}
+                                aria-label={`คัดลอกลิงก์ Meet ของ ${p?.name ?? 'ผู้สมัคร'}`}
                                 onClick={() => {
                                   void navigator.clipboard?.writeText(link)
                                   toast('คัดลอกลิงก์ Meet แล้ว')
@@ -231,7 +232,7 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
                           onChange={(v) => {
                             const s = v as InterviewStatus
                             updateBooking(b.email, { status: s })
-                            toast(`${p?.name ?? b.email}: ${INTERVIEW_LABEL[s]}`)
+                            toast(`${p?.name ?? 'ผู้สมัคร'}: ${INTERVIEW_LABEL[s]}`)
                           }}
                         />
                       </motion.li>

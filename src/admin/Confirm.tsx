@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 
 type Props = {
@@ -6,24 +7,31 @@ type Props = {
   title: string
   children?: ReactNode
   confirmLabel: string
+  cancelLabel?: string
   danger?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
 
-/** small modal for actions that touch many records or cannot be undone */
-export function Confirm({ open, title, children, confirmLabel, danger, onConfirm, onCancel }: Props) {
+/** small modal for actions that touch many records, cannot be undone or go past a limit */
+export function Confirm({ open, title, children, confirmLabel, cancelLabel = 'ยกเลิก', danger, onConfirm, onCancel }: Props) {
   const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
     cancelRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // capture phase + stop: a drawer underneath also listens for Esc and must stay open
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopImmediatePropagation()
+      onCancel()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [open, onCancel])
 
-  return (
+  // on the admin root, not where it is written: inside the drawer (which is transformed) it could not cover the page
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -48,7 +56,7 @@ export function Confirm({ open, title, children, confirmLabel, danger, onConfirm
             {children && <div className="adm-modal-body">{children}</div>}
             <div className="adm-modal-actions">
               <button ref={cancelRef} className="adm-btn" onClick={onCancel}>
-                ยกเลิก
+                {cancelLabel}
               </button>
               <button className={`adm-btn ${danger ? 'danger' : 'primary'}`} onClick={onConfirm}>
                 {confirmLabel}
@@ -57,6 +65,7 @@ export function Confirm({ open, title, children, confirmLabel, danger, onConfirm
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.querySelector('.adm') ?? document.body,
   )
 }

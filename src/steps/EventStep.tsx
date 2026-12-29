@@ -28,6 +28,7 @@ const BADGE: Record<EventState, (left: number, ev: EventDef) => string> = {
 /** the sheet says this person cannot book at all */
 const BLOCKED: Partial<Record<RosterView['status'], string>> = {
   failed: 'ขออภัย ผลสัมภาษณ์ของคุณไม่ผ่านเกณฑ์ จึงจองคิวสัมภาษณ์รอบนี้ไม่ได้',
+  not_passed: 'ยังไม่มีผลผ่านสัมภาษณ์ HR รอบที่ 1 จึงยังจองคิวไม่ได้ รอประกาศผลหรือติดต่อ HR',
   no_id: 'บัญชีนี้ยังไม่มีเลขบัตรประชาชน ติดต่อ HR เพื่อเพิ่มข้อมูลก่อนจองคิว',
 }
 

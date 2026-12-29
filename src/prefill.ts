@@ -2,7 +2,7 @@
 // Pure, so it can be unit-tested.
 
 import type { Prefill } from '../supabase/functions/_shared/person'
-import { ageFromBirth, type Application } from './application'
+import { ageFromBirth, realEmail, type Application } from './application'
 
 export type { Prefill }
 
@@ -43,6 +43,8 @@ export function prefillApplication(a: Application, p: Prefill, provinces: string
   const places = a.preferredProvince || a.preferredProvince2 || a.preferredProvince3 ? [] : provincesIn(p.zones, provinces)
   return {
     ...a,
+    // only for an account under a made-up address: otherwise the account's own one stands
+    meetEmail: a.meetEmail ?? (realEmail(a.email) ? undefined : p.email || undefined),
     nickname: a.nickname || p.nickname,
     gender: a.gender || p.gender,
     birthdate,

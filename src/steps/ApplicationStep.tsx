@@ -14,6 +14,7 @@ import {
   YEARS,
   ageFromBirth,
   checkResume,
+  realEmail,
   validateGroup,
   type Application,
   type Group,
@@ -376,7 +377,7 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
                 <span className="field-label">อายุ (ปี)</span>
                 <span className="field-line" />
               </div>
-              {/* typed on the account page and checked against HR's applicant sheet there, so it cannot change here */}
+              {/* checked against HR's applicant sheet at sign-in, so it cannot change here */}
               <div className="field filled float wide">
                 <input value={v.nationalId} readOnly placeholder=" " aria-label="เลขบัตรประชาชน 13 หลัก" />
                 <span className="field-label">เลขบัตรประชาชน 13 หลัก (ใช้ตรวจสอบรายชื่อ แก้ไขไม่ได้)</span>
@@ -393,6 +394,33 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
 
           {group === 'contact' && (
             <>
+              {/* first and loudest: a wrong address here means no way into the interview */}
+              <div className={`mail-key wide ${errors.meetEmail ? 'bad' : ''}`}>
+                <p className="mail-key-head">
+                  <b>อีเมลสำหรับเข้าห้องสัมภาษณ์</b>
+                  <span>สำคัญมาก</span>
+                </p>
+                <p className="mail-key-why" id="mail-key-why">
+                  คำเชิญ Google Meet จะส่งไปที่อีเมลนี้ ถ้าพิมพ์ผิด คุณอาจเข้าสัมภาษณ์ไม่ได้ ควรใช้บัญชี Google ที่ล็อกอินอยู่ในเครื่องที่จะใช้สัมภาษณ์
+                </p>
+                <div className={`field ${(v.meetEmail ?? realEmail(v.email)) ? 'filled' : ''} ${errors.meetEmail ? 'bad' : ''}`}>
+                  <input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={v.meetEmail ?? realEmail(v.email)}
+                    onChange={(e) => set('meetEmail', e.target.value)}
+                    aria-label="อีเมลสำหรับเข้าห้องสัมภาษณ์"
+                    aria-describedby="mail-key-why"
+                    aria-invalid={!!errors.meetEmail}
+                    placeholder=" "
+                  />
+                  <span className="field-label">อีเมล</span>
+                  <span className="field-line" />
+                  {errors.meetEmail && <small className="field-err">{errors.meetEmail}</small>}
+                </div>
+              </div>
+
               {section('สถานะ')}
               {field('maritalStatus', 'สถานภาพ', { chips: MARITAL })}
               {field('military', 'สถานะทางทหาร', { chips: MILITARY })}
@@ -401,12 +429,7 @@ export function ApplicationStep({ groups: GROUPS, event, lead, backLabel, doneLa
               {section('ช่องทางติดต่อ')}
               {field('currentAddress', 'ที่อยู่ปัจจุบัน', { area: true, wide: true })}
               {field('phone', 'เบอร์โทร', { type: 'tel', autoComplete: 'tel' })}
-              <div className="field filled float">
-                <input value={v.email} readOnly placeholder=" " aria-label="อีเมล" />
-                <span className="field-label">อีเมล</span>
-                <span className="field-line" />
-              </div>
-              {field('lineId', 'Line ID', { wide: true })}
+              {field('lineId', 'Line ID')}
             </>
           )}
 

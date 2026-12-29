@@ -1849,6 +1849,22 @@
   color: var(--bad-ink);
 }
 
+/* the shop's places, on their own line under its name */
+.adm-shopquota {
+  display: block;
+  font-weight: 500;
+}
+
+/* no place left: the same pill in the warning colours */
+.adm-shopnote.ok.full {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.adm-shopnote.ok.full svg {
+  color: var(--warn-ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .adm-shopbox-spin {
     animation: none;

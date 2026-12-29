@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Spot } from './insights'
 import { formatShort } from '../data'
+import { contactEmail, realEmail } from '../application'
 import { parseKey, useStore, type Result } from '../store'
 import { INTERVIEW_LABEL, RESULTS, RESULT_LABEL, formatPhone, initial } from './labels'
 import { EventSelect } from './EventSelect'
@@ -35,8 +36,9 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
 
   const rows = useMemo(() => {
     const bookings = new Map(store.bookings.map((b) => [b.email.toLowerCase(), b]))
+    const mails = new Map(store.applications.map((x) => [x.email.toLowerCase(), contactEmail(x)]))
     return store.accounts
-      .map((a) => ({ a, b: bookings.get(a.email.toLowerCase()), result: a.result ?? 'pending' }))
+      .map((a) => ({ a, b: bookings.get(a.email.toLowerCase()), result: a.result ?? 'pending', mail: mails.get(a.email.toLowerCase()) ?? realEmail(a.email) }))
       .sort((x, y) => {
         // booked first, by interview time; not yet booked last, newest sign-up first
         if (x.b && y.b) return parseKey(x.b.date).getTime() - parseKey(y.b.date).getTime() || x.b.time.localeCompare(y.b.time)
@@ -54,7 +56,7 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
   const shown = inEvent.filter(
     (r) =>
       (filter === 'all' || r.result === filter) &&
-      (!needle || [r.a.name, r.a.email, r.a.university, r.a.major].some((v) => v.toLowerCase().includes(needle))),
+      (!needle || [r.a.name, r.mail, r.a.university, r.a.major].some((v) => v.toLowerCase().includes(needle))),
   )
   // exports exactly the rows on screen, so the filters above decide what goes in the file
   const exportShown = () => {
@@ -122,7 +124,7 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ a, b, result }) => (
+              {shown.map(({ a, b, result, mail }) => (
                 <tr key={a.email} onClick={() => onOpen(a.email)}>
                   <td>
                     <button className="adm-cell-btn" onClick={() => onOpen(a.email)}>
@@ -131,7 +133,7 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
                       </span>
                       <span className="adm-cell-text">
                         <strong>{a.name}</strong>
-                        <small>{a.email}</small>
+                        <small>{mail || formatPhone(a.phone)}</small>
                       </span>
                     </button>
                   </td>

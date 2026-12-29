@@ -1,6 +1,7 @@
 // ---------- The application a candidate fills in after choosing a slot ----------
 // Pure data + validation (no storage, no React) so it can be unit-tested.
 
+import { mailable } from '../supabase/functions/_shared/email'
 import { thaiDate } from './data'
 
 export type Group = 'job' | 'personal' | 'contact' | 'education' | 'resume'
@@ -23,7 +24,10 @@ export const RESUME_MAX = 5 * 1024 * 1024
 export const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL']
 
 export type Application = {
+  /** the account signed in with; never changes */
   email: string
+  /** where the meeting invite goes, when the candidate has set it (see contactEmail) */
+  meetEmail?: string
   // job
   /** the region (event name) applied to */
   positionType: string
@@ -102,6 +106,14 @@ export const emptyApplication = (i: Init): Application => ({
   pdpa: false,
 })
 
+/** someone HR's sheet has no address for signs in under a made-up one: it is not shown to anyone */
+export const realEmail = (email: string) => (email.endsWith('@candidate.internal') ? '' : email)
+
+/** the address the meeting invite goes to and HR writes to */
+export const contactEmail = (a: Pick<Application, 'email' | 'meetEmail'>) =>
+  // the saved answers are the candidate's own to write, so the value may not be text
+  (typeof a.meetEmail === 'string' ? a.meetEmail : realEmail(a.email)).trim()
+
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export function ageFromBirth(birth: string, now: Date = new Date()): number | null {
@@ -147,6 +159,9 @@ export function validateGroup(group: Group, a: Application, today: Date = new Da
     need(['maritalStatus', 'military', 'currentAddress', 'phone', 'lineId'])
     if (!e.phone && !/^0\d{9}$/.test(a.phone.replace(/[\s-]/g, ''))) e.phone = 'เบอร์โทรต้องเป็นตัวเลข 10 หลัก'
     if (a.military === EXEMPT && blank(a.militaryReason)) e.militaryReason = REQUIRED
+    const mail = contactEmail(a)
+    if (!mail) e.meetEmail = 'กรุณากรอกอีเมล'
+    else if (!mailable(mail)) e.meetEmail = 'อีเมลไม่ถูกต้อง เช่น name@gmail.com'
   }
   if (group === 'education') {
     need(['highestEducation', 'institution', 'studyYear', 'major'])
@@ -188,7 +203,7 @@ export function applicationGroups(a: Application): { title: string; rows: [strin
         ['สถานะทางทหาร', a.military === EXEMPT && a.militaryReason ? `${a.military} เนื่องจาก ${a.militaryReason}` : dash(a.military)],
         ['ที่อยู่ปัจจุบัน', dash(a.currentAddress)],
         ['เบอร์โทร', dash(a.phone)],
-        ['อีเมล', dash(a.email)],
+        ['อีเมล', dash(contactEmail(a))],
         ['Line ID', dash(a.lineId)],
       ],
     },

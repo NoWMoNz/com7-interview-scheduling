@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 type Props = {
   /** who is signed in, if anyone */
   user: { name: string; email: string } | null
+  /** the address they get mail at; '' while there is none */
+  mail: string
   /** the header link for what is on screen now, if any */
   active: 'mine' | 'faq' | 'regions' | 'howto' | null
   onMyApplication: () => void
@@ -34,7 +36,7 @@ const ICON: Record<string, ReactNode> = {
   logout: svg('M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9'),
 }
 
-export function Header({ user, active, onMyApplication, onPickRegion, onFaq, onHowTo, onLogout }: Props) {
+export function Header({ user, mail, active, onMyApplication, onPickRegion, onFaq, onHowTo, onLogout }: Props) {
   const [hover, setHover] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
 
@@ -143,7 +145,7 @@ export function Header({ user, active, onMyApplication, onPickRegion, onFaq, onH
                     </span>
                     <div>
                       <p className="pop-title">คุณ{user.name}</p>
-                      <p className="pop-note">{user.email}</p>
+                      {mail && <p className="pop-note">{mail}</p>}
                     </div>
                   </div>
                 )}

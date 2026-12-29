@@ -1,7 +1,7 @@
 // ---------- Export candidates to a CSV file that Excel opens with Thai intact ----------
 
 import { formatLong } from '../data'
-import { applicationGroups, type Application } from '../application'
+import { applicationGroups, contactEmail, realEmail, type Application } from '../application'
 import type { EventDef } from '../events'
 import { parseKey, type Account, type Booking } from '../store'
 import { cell } from './csvCell'
@@ -24,7 +24,7 @@ export function candidatesCsv(rows: Row[], events: EventDef[], applications: App
     const answers = app ? applicationGroups(app).flatMap((g) => g.rows.map(([, v]) => (v === '—' ? '' : v))) : appHeads.map(() => '')
     return [
       a.name,
-      a.email,
+      app ? contactEmail(app) : realEmail(a.email),
       a.phone,
       a.university,
       a.major,

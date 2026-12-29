@@ -3,6 +3,7 @@
 // ("sweep") to retry whatever failed. Deployed with verify_jwt = false: the caller must send the shared x-hook-secret,
 // which lives in Vault together with the Apps Script settings.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { mailable } from '../_shared/email.ts'
 
 const secretKeys = Deno.env.get('SUPABASE_SECRET_KEYS')
 const secret = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -70,24 +71,39 @@ type BookingRow = {
 
 /** make, or move, the room of one booking; records the attempt and leaves the booking pending until it works */
 async function sync(cfg: Config, email: string) {
-  const { data: b } = await admin
+  const { data: b, error: bookingError } = await admin
     .from('bookings')
     .select('email, event_id, date, time, end_time, queue, note, meet_event_id, meet_url, meet_attempts, booked_at')
     .eq('email', email)
     .maybeSingle<BookingRow>()
+  if (bookingError) return { ok: false, error: `read: ${bookingError.message}` } // still pending: the sweep comes back to it
   if (!b) return { ok: true, skipped: 'no booking' }
 
   const attempts = (b.meet_attempts ?? 0) + 1
-  await admin.from('bookings').update({ meet_attempts: attempts, meet_attempted_at: new Date().toISOString() }).eq('email', email)
+  const stamp = new Date().toISOString()
+  await admin.from('bookings').update({ meet_attempts: attempts, meet_attempted_at: stamp }).eq('email', email)
   /** still trying until the last attempt, so the screens keep saying "being made" instead of flashing a failure */
   const status = (ok: boolean) => (ok ? 'ready' : attempts >= MAX_ROOM_ATTEMPTS ? 'failed' : 'pending')
 
-  const [{ data: ev }, { data: c }, { data: ivs }] = await Promise.all([
+  /** what came of this try, unless the booking was marked for another one meanwhile (a new time, a new email): that one is still to do */
+  const settle = (ok: boolean) => admin.from('bookings').update({ meet_status: status(ok) }).eq('email', email).eq('meet_attempted_at', stamp)
+
+  const reads = await Promise.all([
     admin.from('events').select('name').eq('id', b.event_id).maybeSingle(),
     admin.from('candidates').select('name, phone').eq('email', email).maybeSingle(),
     // the interviewers HR picked for this region: they are invited to its interviews too
     admin.from('event_interviewers').select('staff:staff_id(email)').eq('event_id', b.event_id),
+    admin.from('applications').select('meet_email:data->>meetEmail').eq('email', email).maybeSingle(),
   ])
+  // a failed read is not "nobody to invite": going on would send the invite without them and call it done
+  const unread = reads.find((r) => r.error)
+  if (unread) {
+    await settle(false)
+    return { ok: false, error: `read: ${unread.error!.message}` }
+  }
+  const [{ data: ev }, { data: c }, { data: ivs }, { data: app }] = reads
+  // the address the candidate asked to be invited at, else the one they signed in with
+  const invite = mailable((app as { meet_email?: string } | null)?.meet_email) || email
   const interviewerEmails = (ivs ?? [])
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .map((r: any) => (Array.isArray(r.staff) ? r.staff[0]?.email : r.staff?.email) as string | null | undefined)
@@ -97,7 +113,7 @@ async function sync(cfg: Config, email: string) {
     title: `สัมภาษณ์ฝึกงาน ${ev?.name ?? ''} · ${c?.name ?? email} (คิว ${code})`,
     description: [
       `ผู้สมัคร: ${c?.name ?? '-'}`,
-      `อีเมล: ${email}`,
+      `อีเมล: ${invite}`,
       c?.phone ? `โทร: ${c.phone}` : '',
       `ภาค: ${ev?.name ?? '-'} · คิว ${code}`,
       b.note ? `ข้อความถึง HR: ${b.note}` : '',
@@ -110,7 +126,7 @@ async function sync(cfg: Config, email: string) {
     // instead of making a second one (booked_at changes with every new booking, so a re-booking never matches an old event)
     key: `${email}|${b.booked_at}`,
     // sample and test addresses can never receive mail: inviting them would only bounce back to the calendar owner
-    attendees: [...new Set([email, ...interviewerEmails])].filter((e) => !UNDELIVERABLE.test(e)),
+    attendees: [...new Set([invite, ...interviewerEmails])].filter((e) => !UNDELIVERABLE.test(e)),
   }
 
   const reply = await callScript(cfg, b.meet_event_id ? { action: 'update', eventId: b.meet_event_id, ...payload } : { action: 'create', ...payload })
@@ -119,18 +135,20 @@ async function sync(cfg: Config, email: string) {
   if (!b.meet_event_id && reply.eventId) {
     // another call may have made a room for this booking first (or the booking was cancelled meanwhile): keep one, remove ours
     const { data: saved } = await where
-      .update({ meet_event_id: reply.eventId, meet_url: reply.meetUrl || null, meet_status: status(reply.ok) })
+      .update({ meet_event_id: reply.eventId, meet_url: reply.meetUrl || null })
       .eq('email', email)
       .is('meet_event_id', null)
       .select('email')
-    if (!saved?.length) await removeRoom(cfg, reply.eventId)
+    if (saved?.length) await settle(reply.ok)
+    else await removeRoom(cfg, reply.eventId)
     return reply
   }
   if (reply.eventId) {
-    await where.update({ meet_event_id: reply.eventId, meet_url: reply.meetUrl || b.meet_url, meet_status: status(reply.ok) }).eq('email', email)
+    await where.update({ meet_event_id: reply.eventId, meet_url: reply.meetUrl || b.meet_url }).eq('email', email)
+    await settle(reply.ok)
     return reply
   }
-  await where.update({ meet_status: status(false) }).eq('email', email)
+  await settle(false)
   return reply
 }
 

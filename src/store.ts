@@ -8,9 +8,11 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { addDays, dateKey, interviewDateTime, startOfDay, today, type DayStatus, type Slot } from './data'
 import type { Application } from './application'
 import { fromIso, interviewDays, slotsOfDay, type EventDef, type EventEdit, type EventInput } from './events'
-import { CANDIDATE_STORAGE_KEY, area, staffEmail, staffSideClient, supabase } from './supabase'
+import { CANDIDATE_STORAGE_KEY, area, staffEmail, supabase } from './supabase'
 import { hasRegion, sameRegion, splitRegions } from './regions'
 import type { Prefill } from './prefill'
+import type { HrNotes, Slip } from '../supabase/functions/_shared/person'
+import type { Quota } from './quota'
 
 export type Result = 'pending' | 'pass' | 'fail'
 export type InterviewStatus = 'waiting' | 'done' | 'noshow'
@@ -255,7 +257,9 @@ async function everyRow<T>(
   }
 }
 
-async function load(t: Table) {
+/** false when the server could not be asked: the copy keeps what it had */
+async function load(t: Table): Promise<boolean> {
+  let failed: Failure | null = null
   if (!PUBLIC.includes(t) && !state.userId) {
     if (t === 'candidates') state.candidates = []
     if (t === 'reviews') state.reviews = new Map()
@@ -263,11 +267,12 @@ async function load(t: Table) {
     if (t === 'applications') state.applications = []
     if (t === 'staff') state.staff = []
     if (t === 'event_interviewers') state.interviewers = new Map()
-    return
+    return true
   }
   switch (t) {
     case 'events': {
       const { data, error } = await supabase.from('events').select('*')
+      failed = error
       if (!error) state.events = (data as EventRow[]).map(toEvent).sort((a, b) => a.createdAt - b.createdAt)
       break
     }
@@ -275,6 +280,7 @@ async function load(t: Table) {
       const { data, error } = await everyRow((from, to) =>
         supabase.from('slot_usage').select('event_id, date, time, taken').gt('taken', 0).order('event_id').order('date').order('time').range(from, to),
       )
+      failed = error
       if (!error) state.seats = new Map(data.map((r) => [seatKey(r.event_id, r.date, r.time), r.taken as number]))
       break
     }
@@ -282,6 +288,7 @@ async function load(t: Table) {
       const { data, error } = await everyRow((from, to) =>
         supabase.from('candidates').select('email, name, phone, university, major, created_at').order('email').range(from, to),
       )
+      failed = error
       if (!error) {
         state.candidates = data
           .map((r) => ({ email: r.email, name: r.name, phone: r.phone, university: r.university, major: r.major, createdAt: ms(r.created_at) }))
@@ -292,13 +299,20 @@ async function load(t: Table) {
     case 'reviews': {
       // a candidate reads only the result, from a table of its own: the reason and the shop are for HR
       if (area === 'candidate') {
-        const { data, error } = await supabase.from('review_results').select('email, result, reviewed_at')
-        if (!error) state.reviews = new Map(data.map((r) => [r.email, { result: r.result as Result, reason: '', reviewedAt: ms(r.reviewed_at) }]))
+        const { data, error } = await supabase.from('review_results').select('email, result, reviewed_at, shop')
+        failed = error
+        if (!error) {
+          // only the shop's name reaches the candidate: not its ID, and never HR's reason
+          state.reviews = new Map(
+            data.map((r) => [r.email, { result: r.result as Result, reason: '', reviewedAt: ms(r.reviewed_at), store: r.shop ? { id: '', name: r.shop, bu: '' } : undefined }]),
+          )
+        }
         break
       }
       const { data, error } = await everyRow((from, to) =>
         supabase.from('reviews').select('email, result, reason, reviewed_at, store_id, stores(name, bu)').order('email').range(from, to),
       )
+      failed = error
       if (!error) {
         state.reviews = new Map(
           data.map((r) => {
@@ -312,16 +326,24 @@ async function load(t: Table) {
     }
     case 'bookings': {
       const { data, error } = await everyRow((from, to) => supabase.from('bookings').select('*').order('email').range(from, to))
+      failed = error
       if (!error) state.bookings = (data as BookingRow[]).map(toBooking).sort((a, b) => a.bookedAt - b.bookedAt)
       break
     }
     case 'applications': {
       const { data, error } = await everyRow((from, to) => supabase.from('applications').select('email, data').order('email').range(from, to))
-      if (!error) state.applications = data.map((r) => ({ ...(r.data as Application), email: r.email }))
+      failed = error
+      if (!error) {
+        state.applications = data.map((r) => {
+          const a = r.data as Application
+          return { ...a, email: r.email, meetEmail: typeof a.meetEmail === 'string' ? a.meetEmail : undefined }
+        })
+      }
       break
     }
     case 'staff': {
       const { data, error } = await supabase.from('staff').select('user_id, username, name, role, title, region, email, created_at')
+      failed = error
       if (!error) {
         state.staff = data.map((r) => ({
           userId: r.user_id,
@@ -340,6 +362,7 @@ async function load(t: Table) {
       const { data, error } = await everyRow((from, to) =>
         supabase.from('event_interviewers').select('event_id, staff_id').order('event_id').order('staff_id').range(from, to),
       )
+      failed = error
       if (!error) {
         const m = new Map<string, string[]>()
         for (const r of data) m.set(r.event_id, [...(m.get(r.event_id) ?? []), r.staff_id])
@@ -348,15 +371,22 @@ async function load(t: Table) {
       break
     }
   }
+  if (failed) console.error(failed)
+  return !failed
 }
 
-async function reload(tables: Table[] = ALL) {
-  try {
-    await Promise.all(tables.map(load))
-  } catch (e) {
-    console.error(e)
-  }
+/** answers with the tables that could not be read */
+async function reload(tables: Table[] = ALL): Promise<Table[]> {
+  const ok = await Promise.all(
+    tables.map((t) =>
+      load(t).catch((e) => {
+        console.error(e)
+        return false
+      }),
+    ),
+  )
   emit()
+  return tables.filter((_, i) => !ok[i])
 }
 
 /** fetch again from the server, e.g. when a scheduled announcement time arrives */
@@ -389,11 +419,15 @@ function listen() {
   channel.subscribe()
 }
 
-async function setUser(id: string | null) {
-  if (id === state.userId && state.ready) return
+/** the load that goes with the person signed in now; answers with the tables that could not be read */
+let firstLoad: Promise<Table[]> | null = null
+
+/** a sign-in is announced twice, by the call that made it and by the auth listener: both wait for the same load */
+function setUser(id: string | null): Promise<Table[]> {
+  if (id === state.userId && firstLoad) return firstLoad
   state.userId = id
   listen()
-  await reload()
+  return (firstLoad = reload())
 }
 
 /** load what this visitor may see, then follow changes. Resolves once the first load is in. */
@@ -407,7 +441,7 @@ export async function initStore() {
     if (id !== state.userId) window.setTimeout(() => void setUser(id), 0)
   })
   listen()
-  await reload()
+  await (firstLoad = reload())
   state.ready = true
   emit()
   // a tab that slept may have missed changes
@@ -423,69 +457,49 @@ export type AuthError = 'invalid' | 'exists' | 'network'
 const authFailure = (error: { status?: number; code?: string }): AuthError =>
   error.code === 'invalid_credentials' || error.status === 400 ? 'invalid' : 'network'
 
-export async function signInCandidate(email: string, password: string): Promise<{ name: string } | { error: AuthError }> {
-  state.bootEmail = null // a fresh sign-in replaces whatever session the page opened with
-  const { data, error } = await supabase.auth.signInWithPassword({ email: lower(email), password })
-  if (error || !data.user) return { error: error ? authFailure(error) : 'network' }
-  await setUser(data.user.id)
-  const acc = findAccount(email)
-  if (!acc) {
-    await signOut()
-    return { error: 'invalid' }
-  }
-  return { name: firstName(acc.name) }
-}
+export type EnterResult =
+  | ({ status: 'in'; email: string; phone: string; person: Prefill } & Slip)
+  | ({ status: 'waiting' | 'failed' | 'contact' } & Slip)
+  | { status: 'not_found' | 'limited' | 'unavailable' }
 
-export type Registration = {
-  name: string
-  phone: string
-  email: string
-  password: string
-  university: string
-  major: string
-  nationalId: string
-}
+/** what must be known about a candidate before the page can tell where they are */
+const ENTRY_NEEDS: Table[] = ['candidates', 'bookings', 'applications']
 
-/** what HR's applicant sheet says about a national ID (see supabase/functions/_shared/roster.ts) */
-export type RosterProblem = 'interview_failed' | 'id_taken' | 'unavailable'
-export type RegisterError = AuthError | RosterProblem
-const ROSTER_PROBLEMS: string[] = ['interview_failed', 'id_taken', 'unavailable']
-
-async function callRegister(r: Registration, checkOnly: boolean): Promise<RegisterError | null> {
+/**
+ * The way in for candidates: national ID + the phone number on HR's applicant sheet. The server announces HR's result
+ * and, for someone who passed, hands back a one-time token that this turns into a session.
+ */
+export async function enterSite(nationalId: string, phone: string): Promise<EnterResult> {
   try {
-    const { data, error } = await supabase.functions.invoke('register', { body: { ...r, email: lower(r.email), checkOnly } })
-    if (error) return 'network'
-    if (data?.ok) return null
-    if (data?.error === 'exists') return 'exists'
-    return ROSTER_PROBLEMS.includes(data?.error) ? (data.error as RosterProblem) : 'network'
-  } catch {
-    return 'network'
-  }
-}
-
-export type PersonLookup = { status: 'found'; person: Prefill } | { status: 'none' } | { status: 'limited' } | { status: 'unavailable' }
-
-/** what HR's applicant sheet already has on this person; the server answers only when the phone matches the sheet too */
-export async function lookupPerson(nationalId: string, phone: string): Promise<PersonLookup> {
-  try {
-    const { data, error } = await supabase.functions.invoke('roster-fill', { body: { nationalId, phone } })
-    if (error || !data || data.unavailable) return { status: 'unavailable' }
-    if (data.found) return { status: 'found', person: data.person as Prefill }
-    return { status: data.limited ? 'limited' : 'none' }
+    const { data, error } = await supabase.functions.invoke('enter', { body: { nationalId, phone } })
+    if (error || !data?.status) return { status: 'unavailable' }
+    if (data.status !== 'in') return data as EnterResult
+    state.bootEmail = null // a fresh sign-in replaces whatever session the page opened with
+    const signed = await supabase.auth.verifyOtp({ token_hash: data.token, type: 'email' })
+    const user = signed.data.user
+    if (signed.error || !user?.email) return { status: 'unavailable' }
+    // a failed read is not "no booking yet": going on would show a booked candidate an empty start, or a blank form over their own answers
+    let missing = (await setUser(user.id)).filter((t) => ENTRY_NEEDS.includes(t))
+    if (missing.length) missing = await reload(missing)
+    if (missing.length || !findAccount(user.email)) {
+      await signOut()
+      return { status: 'unavailable' }
+    }
+    const { name, school, ta, absent, phone: tel, person } = data
+    return { status: 'in', name, school, ta, absent, email: user.email, phone: tel, person: person as Prefill }
   } catch {
     return { status: 'unavailable' }
   }
 }
 
-/** asks before the long application: is the email free, and may this national ID apply (applicant sheet)? */
-export const precheckRegistration = (r: Registration) => callRegister(r, true)
-
-/** checks the national ID against the applicant sheet, creates the account (no confirmation email) and signs straight in */
-export async function registerCandidate(r: Registration): Promise<RegisterError | null> {
-  const problem = await callRegister(r, false)
-  if (problem) return problem
-  const signedIn = await signInCandidate(r.email, r.password)
-  return 'error' in signedIn ? signedIn.error : null
+/** HR's interview notes on a candidate from the applicant sheet (staff only); null when there are none or they cannot be read */
+export async function findHrNotes(email: string): Promise<HrNotes | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke('roster-notes', { body: { email } })
+    return error ? null : ((data?.notes as HrNotes | undefined) ?? null)
+  } catch {
+    return null
+  }
 }
 
 export async function signInStaff(username: string, password: string): Promise<Staff | AuthError> {
@@ -498,23 +512,6 @@ export async function signInStaff(username: string, password: string): Promise<S
     return 'invalid'
   }
   return me
-}
-
-/**
- * A staff member (HR or interviewer) typed their username on the candidate sign-in. Checks the password and that the
- * account is staff, and saves the session where the HR side reads it; the caller then opens the HR page.
- */
-export async function signInStaffFromCandidatePage(username: string, password: string): Promise<null | AuthError> {
-  const side = staffSideClient()
-  const { data, error } = await side.auth.signInWithPassword({ email: staffEmail(username), password })
-  if (error || !data.user) return error ? authFailure(error) : 'network'
-  const { data: row, error: rowError } = await side.from('staff').select('user_id').eq('user_id', data.user.id).maybeSingle()
-  if (rowError) return 'network'
-  if (!row) {
-    await side.auth.signOut()
-    return 'invalid'
-  }
-  return null
 }
 
 /** a candidate who was already signed in when the page opened: the session survives a reload, so the page picks up where they were. Only meant for the first paint. */
@@ -550,6 +547,20 @@ export async function findShop(id: string): Promise<Shop | null | undefined> {
     if (error) return undefined
     shopCache.set(key, data)
     return data
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A shop's trainee places (staff only), not counting `email`, the person being decided. Asked every time: other
+ * interviewers fill places too. undefined when it could not be asked.
+ */
+export async function findQuota(storeId: string, email: string): Promise<Quota | undefined> {
+  try {
+    // the drawer stays open while this is asked, so it must not hang
+    const { data, error } = await supabase.rpc('store_quota', { p_store: storeId, p_email: email }).abortSignal(AbortSignal.timeout(8000))
+    return error ? undefined : (data as Quota[])[0]
   } catch {
     return undefined
   }
@@ -687,14 +698,14 @@ export const CANCEL_LOCK_MS = 24 * 3600e3
  */
 export type RosterCheck =
   | { status: 'ok'; region: string }
-  | { status: 'failed' | 'no_id' | 'unavailable' }
+  | { status: 'failed' | 'not_passed' | 'no_id' | 'unavailable' }
 
 export async function checkRoster(): Promise<RosterCheck> {
   try {
     const { data, error } = await supabase.functions.invoke('roster-check', { body: {} })
     if (error || !data?.status) return { status: 'unavailable' }
     if (data.status === 'ok') return { status: 'ok', region: typeof data.region === 'string' ? data.region : '' }
-    return ['failed', 'no_id'].includes(data.status) ? { status: data.status } : { status: 'unavailable' }
+    return ['failed', 'not_passed', 'no_id'].includes(data.status) ? { status: data.status } : { status: 'unavailable' }
   } catch {
     return { status: 'unavailable' }
   }
@@ -728,7 +739,7 @@ export async function saveBooking(b: Booking): Promise<BookError | null> {
             ? 'locked'
             : error.message.includes('roster_region')
               ? 'region'
-              : error.message.includes('roster_failed')
+              : /roster_(failed|not_passed)/.test(error.message)
                 ? 'rejected'
                 : error.message.includes('roster_unchecked')
                   ? 'unchecked'
@@ -752,7 +763,7 @@ export function moveBooking(email: string, eventId: string, date: string, slot: 
   updateBooking(email, { eventId, date, time: slot.time, end: slot.end, queue: slot.queue, status: 'waiting' })
   const ev = findEvent(eventId)
   const app = findApplication(email)
-  if (ev && app) saveApplication(email, { ...app, positionType: ev.name, positionApplied: '' })
+  if (ev && app) void saveApplication(email, { ...app, positionType: ev.name, positionApplied: '' })
 }
 
 /**
@@ -780,14 +791,20 @@ export async function removeBooking(email: string): Promise<boolean> {
 
 export const findApplication = (email: string) => state.applications.find((a) => same(a.email, email))
 
-export function saveApplication(email: string, a: Application) {
+/** saved on the server first, then on screen: false (and a message to the person) when it was not saved, so a form can stay open with its answers */
+export async function saveApplication(email: string, a: Application): Promise<boolean> {
   const row = { ...a, email: lower(email) }
+  try {
+    const { error } = await supabase.from('applications').upsert({ email: lower(email), data: row, updated_at: new Date().toISOString() })
+    if (error) throw error
+  } catch (e) {
+    console.error(e)
+    report('บันทึกใบสมัครไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง')
+    return false
+  }
   state.applications = [...state.applications.filter((x) => !same(x.email, email)), row]
   emit()
-  void remote(
-    () => supabase.from('applications').upsert({ email: lower(email), data: row, updated_at: new Date().toISOString() }),
-    ['applications'],
-  )
+  return true
 }
 
 /** attach one link to several bookings; `undefined` goes back to the automatic room */
@@ -954,12 +971,19 @@ type Snapshot = {
 }
 let snapshot: Snapshot | null = null
 
+/** the school and major a candidate wrote in their application win over the ones the account was made with */
+function withSchool(a: Account, app: Application | undefined): Account {
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  return app ? { ...a, university: text(app.institution) || a.university, major: text(app.major) || a.major } : a
+}
+
 function getSnapshot(): Snapshot {
   if (!snapshot) {
+    const filed = new Map(state.applications.map((x) => [lower(x.email), x]))
     snapshot = {
       ready: state.ready,
       userId: state.userId,
-      accounts: state.candidates.map(withReview),
+      accounts: state.candidates.map((a) => withSchool(withReview(a), filed.get(lower(a.email)))),
       bookings: state.bookings,
       staff: state.staff,
       events: state.events,

@@ -2,6 +2,7 @@
 // Also records the answer in roster_status, which book_slot requires to be fresh, so the app calls this right before
 // booking. Deployed with verify_jwt = true.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { screening } from '../_shared/person.ts'
 import { lookupRoster, saveRosterStatus } from '../_shared/roster.ts'
 
 const secretKeys = Deno.env.get('SUPABASE_SECRET_KEYS')
@@ -26,16 +27,20 @@ Deno.serve(async (req) => {
   if (!me) return reply({ status: 'unauthorized' })
   if (!me.national_id) return reply({ status: 'no_id' })
 
-  let roster
   try {
-    roster = await lookupRoster(admin, me.national_id)
+    const roster = await lookupRoster(admin, me.national_id)
+    await saveRosterStatus(admin, email, roster)
+    const result = roster.listed ? screening(roster.result) : 'waiting'
+    if (result === 'failed') return reply({ status: 'failed' })
+    if (result !== 'pass') {
+      // only a pass may book; someone who already has a booking may still move it (book_slot goes by the same rule)
+      const { data: booking, error } = await admin.from('bookings').select('email').eq('email', email).maybeSingle()
+      if (error) throw error
+      if (!booking) return reply({ status: 'not_passed' })
+    }
+    return reply({ status: 'ok', region: roster.listed ? roster.region : '' })
   } catch (e) {
     console.error(e)
     return reply({ status: 'unavailable' })
   }
-  await saveRosterStatus(admin, email, roster)
-  // not on the sheet yet = a new applicant who has not interviewed: no restriction, like a row HR has not filled in
-  if (!roster.listed) return reply({ status: 'ok', region: '' })
-  if (roster.failed) return reply({ status: 'failed' })
-  return reply({ status: 'ok', region: roster.region })
 })
