@@ -9,7 +9,7 @@ import './mascot.css'
 // A small helper that watches the store and says what matters most. Drag her anywhere, poke her,
 // double-click to tickle; click to open the summary.
 
-type Mood = 'idle' | 'alert' | 'happy' | 'lifted' | 'giggle' | 'sleepy' | 'coach' | 'wave'
+type Mood = 'idle' | 'alert' | 'happy' | 'lifted' | 'giggle' | 'sleepy' | 'coach' | 'wave' | 'calm'
 
 const POSES: Record<Mood, Pose> = {
   idle: 'clipboard',
@@ -20,6 +20,7 @@ const POSES: Record<Mood, Pose> = {
   sleepy: 'sleep',
   coach: 'idea',
   wave: 'wave',
+  calm: 'mug',
 }
 
 const TICKLE = ['จั๊กจี้นะคะ!', 'ฮิ ๆ ๆ', 'ว้าย!', 'อย่าแกล้งสิคะ', 'หัวเราะจนผมยุ่งหมดแล้ว']
@@ -103,7 +104,9 @@ export function Mascot({ store, role, onGo, coach = null }: Props) {
             ? 'sleepy'
             : urgent
               ? 'alert'
-              : 'idle'
+              : attention === 0
+                ? 'calm'
+                : 'idle'
 
   useEffect(() => preloadPoses(Object.values(POSES)), [])
 

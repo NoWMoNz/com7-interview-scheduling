@@ -7,6 +7,7 @@ import { POSE_H, POSE_W, poseUrl, preloadPoses, type Pose } from './poses'
 export type Mood =
   | 'wave' | 'welcome' | 'browse' | 'think' | 'focus' | 'excited' | 'happy' | 'cheer' | 'comfort' | 'hope' | 'oops'
   | 'sleepy' | 'shy' | 'curious' | 'present' | 'contact' | 'study' | 'tip' | 'pick'
+  | 'worry' | 'today' | 'relax' | 'thanks' | 'bye' | 'yawn' | 'stretch'
 
 /** she says a line, or thinks of a thing */
 type BubbleDef = { text: string; icon?: undefined } | { icon: 'calendar' | 'briefcase'; text?: undefined }
@@ -35,6 +36,19 @@ const ACTS: Record<Mood, Act> = {
   welcome: { pose: 'hooray', bubble: { text: 'สมัครเลย!' }, move: 'hop' },
   // the regions page: thumbs up, pick whichever you like
   pick: { pose: 'thumbs', bubble: { text: 'เลือกได้เลย!' }, move: 'nod' },
+  // asking before a booking is cancelled
+  worry: { pose: 'worried', bubble: { text: 'จะไปแล้วเหรอ…' }, move: 'sway' },
+  // the interview is today: it happens online
+  today: { pose: 'laptop', bubble: { text: 'วันนี้แล้วนะ!' }, move: 'nod' },
+  // interviewed, waiting for the result
+  relax: { pose: 'mug', bubble: { text: 'ใจเย็นๆ นะ' } },
+  // not this round, looking back at the application
+  thanks: { pose: 'bow', bubble: { text: 'ขอบคุณนะคะ' }, move: 'nod' },
+  // the end of the guide
+  bye: { pose: 'bye', bubble: { text: 'โชคดีนะ!' }, move: 'hop' },
+  // about to doze off, and waking up again (the pictures say it)
+  yawn: { pose: 'yawn' },
+  stretch: { pose: 'stretch', bubble: { text: 'ตื่นแล้ว!' } },
   // about herself: a little shy
   shy: { pose: 'shy', bubble: { text: 'เขินจัง' }, move: 'sway' },
   // pick an event, or where to work: taking it down on her clipboard
@@ -187,10 +201,10 @@ type Props = {
 }
 
 export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
-  // playful overrides: a poke gets a reaction, a minute alone puts her to sleep
+  // playful overrides: a poke gets a reaction; left alone she yawns, sleeps after a minute, and stretches when woken
   const [poke, setPoke] = useState<(typeof QUIPS)[number] | null>(null)
-  const [asleep, setAsleep] = useState(false)
-  const shown: Mood = asleep && mood !== 'oops' ? 'sleepy' : mood
+  const [rest, setRest] = useState<'awake' | 'yawn' | 'sleepy' | 'stretch'>('awake')
+  const shown: Mood = rest === 'awake' || mood === 'oops' ? mood : rest
   const act: Act = poke
     ? { pose: poke.pose, bubble: { text: poke.text } }
     : say && shown === mood
@@ -216,7 +230,7 @@ export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
     lastActive.current = Date.now()
     const wake = () => {
       lastActive.current = Date.now()
-      setAsleep(false)
+      setRest((r) => (r === 'sleepy' || r === 'stretch' ? 'stretch' : 'awake'))
     }
     const onMove = (e: PointerEvent) => {
       mx.set((e.clientX / window.innerWidth - 0.5) * 2)
@@ -224,8 +238,10 @@ export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
       wake()
     }
     const doze = window.setInterval(() => {
-      if (Date.now() - lastActive.current > 60_000) setAsleep(true)
-    }, 5000)
+      const idle = Date.now() - lastActive.current
+      if (idle > 60_000) setRest('sleepy')
+      else if (idle > 52_000) setRest('yawn')
+    }, 2000)
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerdown', wake)
     window.addEventListener('keydown', wake)
@@ -237,11 +253,17 @@ export function Illustration({ mood, say, pickLabel, pickSub }: Props) {
     }
   }, [mx, my])
 
+  useEffect(() => {
+    if (rest !== 'stretch') return
+    const id = window.setTimeout(() => setRest('awake'), 1800)
+    return () => window.clearTimeout(id)
+  }, [rest])
+
   const tickle = () => {
     const q = QUIPS[Math.floor(Math.random() * QUIPS.length)]
     setPoke(q)
     lastActive.current = Date.now()
-    setAsleep(false)
+    setRest('awake')
     window.setTimeout(() => setPoke((p) => (p === q ? null : p)), 1700)
   }
 

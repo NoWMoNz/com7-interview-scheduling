@@ -562,15 +562,18 @@ export default function App() {
 
   // the character's mood follows the step (and flinches when login fails)
   const resultMood: Mood = result === 'pass' ? 'cheer' : result === 'fail' ? 'comfort' : 'hope'
+  const interviewToday = !!date && date.toDateString() === new Date().toDateString()
   const stepMood: Mood =
     step === RESULT
       ? resultMood
       : askingCancel
-        ? 'comfort'
+        ? 'worry'
         : step === WAIT && noShow
         ? 'oops'
         : step === WAIT && interviewDone
-          ? 'hope'
+          ? 'relax'
+          : step === WAIT && interviewToday
+          ? 'today'
           : step === 0
       ? oops
         ? 'oops'
@@ -581,7 +584,7 @@ export default function App() {
 
   // each header page has its own reaction. "My application" follows where the candidate stands (the same faces as the waiting room
   // and the result), and while the form is open each part of it has its own face
-  const mineMood: Mood = stage?.mood ?? 'present'
+  const mineMood: Mood = stage?.mood ?? (resultOpen ? (result === 'fail' ? 'thanks' : 'present') : interviewDone ? 'relax' : 'present')
   const mineSay = resultOpen
     ? result === 'pass'
       ? 'ผ่านแล้ว ยินดีด้วย!'

@@ -7,7 +7,8 @@
 
 export const POSE_NAMES = [
   'wave', 'hooray', 'love', 'heart', 'thumbs', 'fists', 'check', 'confetti', 'present', 'idea', 'think',
-  'puzzled', 'clock', 'clipboard', 'book', 'mail', 'shy', 'surprised', 'laugh', 'sleep', 'hug',
+  'puzzled', 'clock', 'clipboard', 'book', 'mail', 'shy', 'surprised', 'laugh', 'sleep', 'hug', 'worried', 'laptop',
+  'mug', 'yawn', 'stretch', 'bow', 'bye',
 ] as const
 
 export type Pose = (typeof POSE_NAMES)[number]

@@ -118,7 +118,7 @@ export const SLIDES: Slide[] = [
   {
     title: 'ดูผลสัมภาษณ์',
     head: { lines: ['หลังสัมภาษณ์'], tail: '', hl: 'รอดูผลที่นี่' },
-    mood: 'wave',
+    mood: 'bye',
     say: 'โชคดีนะ!',
     shot: '10-result',
     top: 418,
