@@ -120,7 +120,7 @@ const PAGES: Page[] = [
     hl: 'ข้อมูลของคุณ',
     lead: 'ผลสัมภาษณ์จะขึ้นบนหน้าเว็บทันทีที่ HR ประกาศ',
     phones: [
-      { shot: '10-result', top: 104, rings: [] },
+      { shot: '10-result', top: 308, rings: [] },
       { shot: '09-menu', top: 0, rings: [{ mark: 'pop', label: 'แตะวงกลมชื่อมุมขวาบน', side: 'below' }] },
     ],
     captions: ['ประกาศผล', 'เมนูของคุณ'],

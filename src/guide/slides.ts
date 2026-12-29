@@ -104,7 +104,7 @@ export const SLIDES: Slide[] = [
     title: 'ดูผลสัมภาษณ์',
     head: { lines: ['หลังสัมภาษณ์'], tail: '', hl: 'รอดูผลที่นี่' },
     shot: '10-result',
-    top: 0,
+    top: 204,
     rings: [],
     tips: [
       { b: 'ผลจะขึ้นในหน้านี้เอง', t: 'ทันทีที่ HR ประกาศผลของภาคที่คุณสมัคร' },

@@ -503,7 +503,7 @@ export default function App() {
 
   // a page opened from the header takes the place of the booking steps
   const view = (panel === 'mine' && !user) || (panel === 'regions' && user) ? null : panel
-  // the pages that announce a result are the dark card alone: no headline, no phase bar above it
+  // the pages that announce a result are the dark card and the logo: no headline, no phase bar
   const cardOnly = !view && (step === RESULT || (step === 0 && entry !== 'login' && entry !== 'profile'))
 
   // headline copy follows the candidate's progress
@@ -618,11 +618,9 @@ export default function App() {
           </AnimatePresence>
         </section>
 
-        {!cardOnly && (
-          <aside className="hero-side">
-            <Com7Mark />
-          </aside>
-        )}
+        <aside className="hero-side">
+          <Com7Mark />
+        </aside>
       </main>
 
       <Toasts items={toasts} />

@@ -189,15 +189,9 @@ button:disabled {
   }
 }
 
-/* a result page is the dark card alone, in the middle, close under the header */
-.hero.card-only {
-  display: block;
-}
-
+/* a result page has no headline: the dark card sits close under the header, level with the mark */
 .hero.card-only .hero-main {
-  max-width: 700px;
-  margin-inline: auto;
-  padding-top: 40px;
+  padding-top: 56px;
 }
 
 .hero.card-only .timeline {
