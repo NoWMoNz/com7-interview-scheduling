@@ -1930,8 +1930,8 @@ button:disabled {
 /* the one address that gets the candidate into the interview */
 .mail-key {
   padding: 18px 18px 20px;
-  background: rgba(255, 207, 107, 0.08);
-  border: 2px solid #ffcf6b;
+  background: rgba(111, 219, 92, 0.08);
+  border: 2px solid var(--ok);
   border-radius: 12px;
 }
 
@@ -1956,7 +1956,7 @@ button:disabled {
 
 .mail-key-head span {
   padding: 3px 12px;
-  background: #ffcf6b;
+  background: var(--ok);
   color: var(--ink);
   border-radius: 999px;
   font-size: 13px;
