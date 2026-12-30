@@ -3,11 +3,14 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Copy, Video } from '../components/icons'
 import { realEmail } from '../application'
 import { dateKey, interviewDateTime } from '../data'
-import { linkFor, noLinkLabel, updateBooking, useStore, type Account, type InterviewStatus } from '../store'
-import { INTERVIEW_LABEL, INTERVIEW_STATUSES, formatPhone } from './labels'
+import { linkFor, noLinkLabel, updateBooking, useStore, type Role, type Account, type InterviewStatus } from '../store'
+import { REGIONS, INTERVIEW_LABEL, INTERVIEW_STATUSES, formatPhone } from './labels'
 import { DayCalendar, DayHeading, useDayCounts } from './DayCalendar'
 import { Dropdown, type DropdownOption } from './Dropdown'
-import { EventSelect } from './EventSelect'
+import { PlaceFilter } from './PlaceFilter'
+import { bookingsIn, placeChoices } from './places'
+import { eventLabel } from '../events'
+import type { PlaceFilter as Place } from '../regions'
 import { IcSearch } from './icons'
 import { useScrollToSpot } from './SpotBar'
 import type { Spot } from './insights'
@@ -16,8 +19,9 @@ type Props = {
   store: ReturnType<typeof useStore>
   day: Date
   onDay: (d: Date) => void
-  eventId: string
-  onEvent: (id: string) => void
+  role: Role
+  place: Place
+  onPlace: (v: Place) => void
   onOpen: (email: string) => void
   toast: (t: string) => void
   /** opens already filtered to one status (from the dashboard) */
@@ -49,7 +53,7 @@ function useNow() {
   return now
 }
 
-export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, initialFilter, spot = null }: Props) {
+export function QueuePage({ store, day, onDay, role, place, onPlace, onOpen, toast, initialFilter, spot = null }: Props) {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>(initialFilter ?? 'all')
   const now = useNow()
@@ -65,15 +69,14 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
 
   const people = useMemo(() => new Map(store.accounts.map((a) => [a.email.toLowerCase(), a])), [store.accounts])
   const key = dateKey(day)
-  const ofDay = useMemo(
-    () =>
-      store.bookings
-        .filter((b) => b.date === key && (eventId === 'all' || b.eventId === eventId))
-        .sort((a, b) => a.time.localeCompare(b.time)),
-    [store.bookings, key, eventId],
-  )
+  const here = useMemo(() => bookingsIn(store, place), [store, place])
+  const choices = useMemo(() => placeChoices(store, role === 'admin' ? REGIONS : null, place), [store, role, place])
+  const ofDay = useMemo(() => here.bookings.filter((b) => b.date === key).sort((a, b) => a.time.localeCompare(b.time)), [here, key])
 
-  const eventOf = (id: string) => store.events.find((e) => e.id === id)
+  const eventName = (id: string) => {
+    const ev = store.events.find((e) => e.id === id)
+    return ev ? eventLabel(ev) : 'ไม่พบอีเวนต์'
+  }
   const person = (email: string): Account | undefined => people.get(email.toLowerCase())
   const needle = q.trim().toLowerCase()
   const rows = ofDay.filter(
@@ -83,7 +86,7 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
   )
 
   const count = (s: InterviewStatus) => ofDay.filter((b) => b.status === s).length
-  const counts = useDayCounts(store.bookings, eventId)
+  const counts = useDayCounts(here.bookings)
 
   return (
     <section className="adm-page">
@@ -91,6 +94,7 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
         <div>
           <h1>ตารางสัมภาษณ์</h1>
         </div>
+        <PlaceFilter people={here.places} {...choices} value={place} onChange={onPlace} />
       </header>
 
       <div className="adm-split">
@@ -126,7 +130,6 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
           </div>
 
           <div className="adm-tools">
-            <EventSelect events={store.events} value={eventId} onChange={onEvent} />
             <label className="adm-searchbox">
               <IcSearch width={18} height={18} />
               <input
@@ -196,7 +199,7 @@ export function QueuePage({ store, day, onDay, eventId, onEvent, onOpen, toast, 
                             {when === 'live' && <em className="adm-q-now">กำลังสัมภาษณ์</em>}{' '}
                           </span>
                           <small>{[p?.university, p?.major].filter(Boolean).join(' · ') || realEmail(b.email) || formatPhone(p?.phone ?? '')}</small>
-                          <small className="adm-q-ev">{eventOf(b.eventId)?.name ?? 'ไม่พบอีเวนต์'}</small>
+                          <small className="adm-q-ev">{eventName(b.eventId)}</small>
                           {b.note && <small className="adm-q-note">“{b.note}”</small>}
                         </button>
 

@@ -877,6 +877,30 @@
   outline-offset: -3px;
 }
 
+/* back to the list, above the title of what was opened from it */
+.adm-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0 0 4px -10px;
+  padding: 0 12px 0 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--a-ink-2);
+  font: inherit;
+  font-size: 14px;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.adm-crumb:hover {
+  background: var(--soft-2);
+  color: var(--a-ink);
+}
+
 .adm-head-side {
   display: flex;
   flex-wrap: wrap;

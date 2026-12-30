@@ -1,6 +1,6 @@
 // Where each candidate belongs, and what the region / BU filter offers. Pure.
 
-import { placeOf, regionOptions, type Place, type PlaceFilter } from '../regions'
+import { inPlace, placeOf, regionOptions, type Place, type PlaceFilter } from '../regions'
 import { BUS, buLabel, type BuOrAny } from '../../supabase/functions/_shared/bu'
 import type { useStore } from '../store'
 
@@ -17,6 +17,13 @@ export function placesOf(store: Pick<Store, 'accounts' | 'bookings' | 'events' |
       return [email, placeOf(booked.get(email), a.sheet, applied.get(email))]
     }),
   )
+}
+
+/** the interviews under the filter, and where every interview is (for the filter's counts) */
+export function bookingsIn({ events, bookings }: Pick<Store, 'events' | 'bookings'>, filter: PlaceFilter) {
+  const at = new Map<string, Place>(events.map((e) => [e.id, e]))
+  const known = bookings.filter((b) => at.has(b.eventId))
+  return { bookings: known.filter((b) => inPlace(filter, at.get(b.eventId)!)), places: known.map((b) => at.get(b.eventId)!) }
 }
 
 /** HR may pick any region and BU (`standard` = the regions there are); an interviewer (null) only from the events they are on */

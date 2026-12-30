@@ -22,8 +22,8 @@ export type Spot = {
   status?: InterviewStatus
 }
 
-/** where to go: the page, plus the day / event / region and BU / filters it should open on */
-export type GoOpts = { day?: Date; event?: string; place?: PlaceFilter; preset?: Preset; spot?: Spot }
+/** where to go: the page, plus the day / region and BU / filters it should open on */
+export type GoOpts = { day?: Date; place?: PlaceFilter; preset?: Preset; spot?: Spot }
 export type Tone = 'now' | 'warn' | 'info' | 'ok'
 
 export type Insight = {

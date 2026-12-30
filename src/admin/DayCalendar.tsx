@@ -5,19 +5,18 @@ import { MONTHS_TH, WEEKDAYS_MIN_TH, dateKey, formatLong, sameDay, today } from 
 /** how many interviews a day holds, and how many are still waiting */
 export type DayCount = { total: number; waiting: number }
 
-/** per-day counts for the calendar, for one event or all of them */
-export function useDayCounts(bookings: { date: string; eventId: string; status: string }[], eventId: string) {
+/** per-day counts for the calendar */
+export function useDayCounts(bookings: { date: string; status: string }[]) {
   return useMemo(() => {
     const m = new Map<string, DayCount>()
     for (const b of bookings) {
-      if (eventId !== 'all' && b.eventId !== eventId) continue
       const c = m.get(b.date) ?? { total: 0, waiting: 0 }
       c.total++
       if (b.status === 'waiting') c.waiting++
       m.set(b.date, c)
     }
     return m
-  }, [bookings, eventId])
+  }, [bookings])
 }
 
 type Props = {

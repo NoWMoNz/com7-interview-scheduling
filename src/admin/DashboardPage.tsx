@@ -6,7 +6,7 @@ import { BUS } from '../../supabase/functions/_shared/bu'
 import { parseKey, type InterviewStatus, type Result, type useStore } from '../store'
 import { ChartCard, ColumnChart, RankedBars, RouteLine, SegmentedBar, type Part, type Station } from './charts'
 import { PlaceFilter } from './PlaceFilter'
-import { filterLabel, placeChoices, placesOf } from './places'
+import { placeChoices, placesOf } from './places'
 import type { AdminPage, GoOpts } from './insights'
 import { INTERVIEW_LABEL, REGIONS, RESULT_LABEL, firstBusyDay } from './labels'
 
@@ -113,13 +113,8 @@ export function DashboardPage({ store, place, onPlace, onGo }: Props) {
     return days[days.length - 1]
   }
 
-  // the queue is filtered by event: one event under the filter opens as that event, several are pointed at row by row
-  const goQueue = (day: Date, status?: InterviewStatus) => {
-    if (!filterLabel(place) || d.bookings.length === 0) return onGo('queue', { day, event: 'all', preset: { status } })
-    if (d.events.length === 1) return onGo('queue', { day, event: d.events[0].id, preset: { status } })
-    const emails = d.bookings.filter((b) => !status || b.status === status).map((b) => b.email.toLowerCase())
-    onGo('queue', { day, preset: { status }, spot: { text: `คิวของ ${filterLabel(place)}`, emails, status } })
-  }
+  // the region and BU picked here follow to the other pages, so they open on the same people
+  const goQueue = (day: Date, status?: InterviewStatus) => onGo('queue', { day, preset: { status } })
 
   const pickStation = (key: string) => {
     if (key === 'people') onGo('candidates')

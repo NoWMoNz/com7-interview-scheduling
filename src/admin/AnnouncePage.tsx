@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { eventLabel, type EventDef } from '../events'
 import { announceEvent, retractAnnouncement, type Result, type useStore } from '../store'
 import { ResultStep } from '../steps/ResultStep'
 import { Confirm } from './Confirm'
-import { EventSelect } from './EventSelect'
+import { IcBack } from './icons'
 import type { AdminPage, GoOpts } from './insights'
-import { RESULT_LABEL, formatStamp } from './labels'
+import { REGIONS, RESULT_LABEL, formatStamp } from './labels'
+import { PlaceFilter } from './PlaceFilter'
+import { placeChoices } from './places'
+import { inPlace, type PlaceFilter as Place } from '../regions'
 import { AdmDateTime } from './Pickers'
 import { Segmented } from './Segmented'
 
@@ -19,8 +22,11 @@ type Store = ReturnType<typeof useStore>
 
 type Props = {
   store: Store
+  /** the event opened from the list; 'all' = the list */
   eventId: string
   onEvent: (id: string) => void
+  place: Place
+  onPlace: (v: Place) => void
   onGo: (page: AdminPage, opts?: GoOpts) => void
   toast: (t: string) => void
 }
@@ -46,7 +52,7 @@ const STATE_LABEL: Record<AnnState, string> = { none: 'ยังไม่ปร�
 /** badge colour classes: grey, amber, green */
 const STATE_BADGE: Record<AnnState, string> = { none: 'pending', scheduled: 'keep', live: 'pass' }
 
-export function AnnouncePage({ store, eventId, onEvent, onGo, toast }: Props) {
+export function AnnouncePage({ store, eventId, onEvent, place, onPlace, onGo, toast }: Props) {
   const reduce = useReducedMotion()
   const [now, setNow] = useState(() => Date.now())
   // a scheduled time can pass while the page is open
@@ -56,34 +62,42 @@ export function AnnouncePage({ store, eventId, onEvent, onGo, toast }: Props) {
   }, [])
 
   const ev = store.events.find((e) => e.id === eventId)
-  const list = [...store.events].sort((a, b) => b.createdAt - a.createdAt)
+  const list = store.events.filter((e) => inPlace(place, e)).sort((a, b) => b.createdAt - a.createdAt)
+  const choices = useMemo(() => placeChoices(store, REGIONS, place), [store, place])
 
   return (
     <section className="adm-page">
       <header className="adm-head">
         <div>
-          <h1>ประกาศผล</h1>
+          {ev && (
+            <button type="button" className="adm-crumb" onClick={() => onEvent('all')}>
+              <IcBack width={16} height={16} />
+              ประกาศผลทุกอีเวนต์
+            </button>
+          )}
+          <h1>{ev ? eventLabel(ev) : 'ประกาศผล'}</h1>
         </div>
-        <EventSelect events={store.events} value={ev ? ev.id : 'all'} onChange={onEvent} />
+        {/* narrows the list; an opened event is already one region and BU */}
+        {!ev && <PlaceFilter people={store.events} {...choices} value={place} onChange={onPlace} />}
       </header>
 
       {/* the list and an event's page swap with a short fade, so pressing the menu again does not jump */}
       <AnimatePresence mode="wait" initial={false}>
       <motion.div
-        key={list.length === 0 ? 'empty' : ev ? `ev-${ev.id}` : 'list'}
+        key={ev ? `ev-${ev.id}` : list.length === 0 ? 'empty' : 'list'}
         initial={{ opacity: 0, y: reduce ? 0 : 10 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: reduce ? 0 : -6, transition: { duration: 0.12 } }}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       >
-      {list.length === 0 ? (
+      {ev ? (
+        <EventAnnounce key={ev.id} ev={ev} store={store} now={now} onGo={onGo} toast={toast} />
+      ) : list.length === 0 ? (
         <div className="adm-panel">
           <div className="adm-empty">
-            <strong>ยังไม่มีอีเวนต์</strong>
+            <strong>{store.events.length === 0 ? 'ยังไม่มีอีเวนต์' : 'ยังไม่มีอีเวนต์ของภาคและ BU นี้'}</strong>
           </div>
         </div>
-      ) : ev ? (
-        <EventAnnounce key={ev.id} ev={ev} store={store} now={now} onGo={onGo} toast={toast} />
       ) : (
         <div className="adm-panel">
           <ul className="adm-ann-list">
@@ -172,7 +186,7 @@ function EventAnnounce({ ev, store, now, onGo, toast }: DetailProps) {
   const showNames = (r: Result, name: string) => {
     const results = new Map(store.accounts.map((a) => [a.email.toLowerCase(), a.result ?? 'pending']))
     const emails = store.bookings.filter((b) => b.eventId === ev.id).map((b) => b.email.toLowerCase()).filter((e) => (results.get(e) ?? 'pending') === r)
-    onGo('candidates', { event: ev.id, spot: { text: `${eventLabel(ev)} · ${name} ${emails.length} คน`, emails } })
+    onGo('candidates', { spot: { text: `${eventLabel(ev)} · ${name} ${emails.length} คน`, emails } })
   }
 
   return (

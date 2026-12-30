@@ -54,8 +54,8 @@ export function AdminApp() {
   const [page, setPage] = useState<Page>('dashboard') // interviewers can't see it and land on the queue
   const [day, setDay] = useState(() => firstBusyDay(store.bookings.map((b) => b.date)))
   const [open, setOpen] = useState<string | null>(null) // candidate email shown in the drawer
-  const [pickedEvent, setPickedEvent] = useState('all') // event the pages are filtered to
-  const [place, setPlace] = useState<PlaceFilter>(ANYWHERE) // region and BU the dashboard and the candidates page show
+  const [pickedEvent, setPickedEvent] = useState('all') // event opened on the announcement page
+  const [place, setPlace] = useState<PlaceFilter>(ANYWHERE) // region and BU every page is narrowed to
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [preset, setPreset] = useState<Preset>({}) // filters the next page opens with (set by dashboard drill-downs)
   const [spot, setSpot] = useState<Spot | null>(null) // rows another page sent the person to look at
@@ -66,11 +66,9 @@ export function AdminApp() {
   const goTo = (p: AdminPage, o?: GoOpts) => {
     setPage(p)
     if (o?.day) setDay(o.day)
-    // pointing at something: widen to every event and region so it can't be filtered out of sight
-    if (o?.spot) setPickedEvent(o.event ?? 'all')
-    else if (o?.event) setPickedEvent(o.event)
+    // pointing at something: widen to every region and BU so it can't be filtered out of sight
     if (o?.place) setPlace(o.place)
-    else if (o?.spot && p === 'candidates') setPlace(ANYWHERE)
+    else if (o?.spot) setPlace(ANYWHERE)
     setPreset(o?.preset ?? {})
     setSpot(o?.spot ?? null)
   }
@@ -219,8 +217,9 @@ export function AdminApp() {
                 store={view}
                 day={day}
                 onDay={setDay}
-                eventId={eventId}
-                onEvent={setPickedEvent}
+                role={me.role}
+                place={place}
+                onPlace={setPlace}
                 onOpen={setOpen}
                 toast={toast}
                 initialFilter={preset.status}
@@ -242,11 +241,11 @@ export function AdminApp() {
               />
             )}
             {current === 'announce' && (
-              <AnnouncePage store={store} eventId={eventId} onEvent={setPickedEvent} onGo={goTo} toast={toast} />
+              <AnnouncePage store={store} eventId={eventId} onEvent={setPickedEvent} place={place} onPlace={setPlace} onGo={goTo} toast={toast} />
             )}
             {current === 'events' && <EventsPage store={store} toast={toast} spot={spot} editor={me.name} />}
             {current === 'links' && (
-              <LinksPage store={store} day={day} onDay={setDay} eventId={eventId} onEvent={setPickedEvent} toast={toast} />
+              <LinksPage store={store} day={day} onDay={setDay} place={place} onPlace={setPlace} toast={toast} />
             )}
             {current === 'users' && <UsersPage store={store} me={me} toast={toast} />}
             {current === 'howto' && <HowToPage onDone={() => goTo('queue')} />}

@@ -4,15 +4,18 @@ import { dateKey } from '../data'
 import { linkFor, noLinkLabel, setLinks, shortLink, useStore } from '../store'
 import { Confirm } from './Confirm'
 import { DayCalendar, DayHeading, useDayCounts } from './DayCalendar'
-import { EventSelect } from './EventSelect'
+import { PlaceFilter } from './PlaceFilter'
+import { REGIONS } from './labels'
+import { bookingsIn, placeChoices } from './places'
+import type { PlaceFilter as Place } from '../regions'
 import { IcLink } from './icons'
 
 type Props = {
   store: ReturnType<typeof useStore>
   day: Date
   onDay: (d: Date) => void
-  eventId: string
-  onEvent: (id: string) => void
+  place: Place
+  onPlace: (v: Place) => void
   toast: (t: string) => void
 }
 
@@ -29,22 +32,18 @@ function checkUrl(raw: string): string | null {
   }
 }
 
-export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props) {
+export function LinksPage({ store, day, onDay, place, onPlace, toast }: Props) {
   const [url, setUrl] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [askAll, setAskAll] = useState(false)
 
   const key = dateKey(day)
-  const counts = useDayCounts(store.bookings, eventId)
+  const here = useMemo(() => bookingsIn(store, place), [store, place])
+  const choices = useMemo(() => placeChoices(store, REGIONS, place), [store, place])
+  const counts = useDayCounts(here.bookings)
   const people = useMemo(() => new Map(store.accounts.map((a) => [a.email.toLowerCase(), a])), [store.accounts])
-  const rows = useMemo(
-    () =>
-      store.bookings
-        .filter((b) => b.date === key && (eventId === 'all' || b.eventId === eventId))
-        .sort((a, b) => a.time.localeCompare(b.time)),
-    [store.bookings, key, eventId],
-  )
+  const rows = useMemo(() => here.bookings.filter((b) => b.date === key).sort((a, b) => a.time.localeCompare(b.time)), [here, key])
 
   // a different day means a different list: start the selection over
   const [shownKey, setShownKey] = useState(key)
@@ -81,6 +80,7 @@ export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props)
         <div>
           <h1>ลิงก์สัมภาษณ์</h1>
         </div>
+        <PlaceFilter people={here.places} {...choices} value={place} onChange={onPlace} />
       </header>
 
       <div className="adm-split">
@@ -90,10 +90,6 @@ export function LinksPage({ store, day, onDay, eventId, onEvent, toast }: Props)
 
         <div className="adm-split-main">
           <DayHeading day={day} count={rows.length} />
-
-          <div className="adm-tools">
-            <EventSelect events={store.events} value={eventId} onChange={onEvent} />
-          </div>
 
           <div className="adm-linkbar">
             <label className="adm-linkbar-field">
