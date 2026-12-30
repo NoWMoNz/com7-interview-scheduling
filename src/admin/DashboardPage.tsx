@@ -1,17 +1,20 @@
 import { useMemo } from 'react'
 import { addDays, dateKey, formatLong, WEEKDAYS_MIN_TH, today } from '../data'
 import { sizeOf } from '../events'
-import { byRegion } from '../regions'
+import { byRegion, inPlace, type PlaceFilter as Place } from '../regions'
+import { BUS } from '../../supabase/functions/_shared/bu'
 import { parseKey, type InterviewStatus, type Result, type useStore } from '../store'
 import { ChartCard, ColumnChart, RankedBars, RouteLine, SegmentedBar, type Part, type Station } from './charts'
-import { EventSelect } from './EventSelect'
+import { PlaceFilter } from './PlaceFilter'
+import { filterLabel, placeChoices, placesOf } from './places'
 import type { AdminPage, GoOpts } from './insights'
-import { INTERVIEW_LABEL, RESULT_LABEL, firstBusyDay } from './labels'
+import { INTERVIEW_LABEL, REGIONS, RESULT_LABEL, firstBusyDay } from './labels'
 
 type Props = {
   store: ReturnType<typeof useStore>
-  eventId: string
-  onEvent: (id: string) => void
+  /** the region and BU every number on the page is about */
+  place: Place
+  onPlace: (v: Place) => void
   /** every number on this page opens the list behind it */
   onGo: (page: AdminPage, opts?: GoOpts) => void
 }
@@ -24,14 +27,21 @@ const NEUTRAL = '#b9c4bc'
 const UPCOMING_DAYS = 10 // weekdays shown in the load chart
 const TOP_UNIVERSITIES = 5
 
-export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
+const NO_REGION = 'ยังไม่เลือกภาค'
+const NO_BU = 'ยังไม่เลือก BU'
+
+export function DashboardPage({ store, place, onPlace, onGo }: Props) {
+  const places = useMemo(() => placesOf(store), [store])
+  const everyone = useMemo(() => [...places.values()], [places])
+  const choices = useMemo(() => placeChoices(store, REGIONS, place), [store, place])
+
   const d = useMemo(() => {
-    const all = eventId === 'all'
-    const bookings = all ? store.bookings : store.bookings.filter((b) => b.eventId === eventId)
-    const booked = new Set(bookings.map((b) => b.email.toLowerCase()))
-    // with an event picked, "candidates" are the people who booked it
-    const people = all ? store.accounts : store.accounts.filter((a) => booked.has(a.email.toLowerCase()))
-    const events = all ? store.events : store.events.filter((e) => e.id === eventId)
+    const at = (email: string) => places.get(email)!
+    // people who have not booked count too, under the region and BU on HR's sheet
+    const people = store.accounts.filter((a) => inPlace(place, at(a.email.toLowerCase())))
+    const events = store.events.filter((e) => inPlace(place, e))
+    const here = new Set(events.map((e) => e.id))
+    const bookings = store.bookings.filter((b) => here.has(b.eventId))
 
     const status = { waiting: 0, done: 0, noshow: 0 }
     bookings.forEach((b) => status[b.status]++)
@@ -53,15 +63,16 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
       }
     })
 
-    // where each person is: the event they booked, or else the region on HR's sheet, which their booking is held to
-    const booking = new Map(bookings.map((b) => [b.email.toLowerCase(), store.events.find((e) => e.id === b.eventId)?.name]))
-    const applied = new Map(store.applications.map((a) => [a.email.toLowerCase(), a.positionType]))
-    const sheet = new Map(people.map((a) => [a.email.toLowerCase(), a.sheet?.region]))
+    const emails = people.map((a) => a.email.toLowerCase())
     const regions = byRegion(
-      people.map((a) => a.email.toLowerCase()),
+      emails,
       events.map((e) => e.name),
-      (email) => booking.get(email) || sheet.get(email) || applied.get(email),
+      (email) => at(email).name,
     )
+    // inside one region a bar per region would be a single bar: show its BUs instead
+    const bus = BUS.filter((b) => !place.bu || b.id === place.bu).map((b) => ({ name: b.label, emails: emails.filter((e) => at(e).bu === b.id) }))
+    const noBu = emails.filter((e) => !at(e).bu)
+    if (noBu.length) bus.push({ name: NO_BU, emails: noBu })
 
     // universities, largest first; the tail folds into "others"
     const uni = new Map<string, number>()
@@ -74,8 +85,8 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
     const rest = ranked.slice(TOP_UNIVERSITIES).reduce((n, [, v]) => n + v, 0)
     if (rest > 0) top.push({ key: '__other', name: `อื่น ๆ (${ranked.length - TOP_UNIVERSITIES} แห่ง)`, value: rest })
 
-    return { all, bookings, people, events, status, result, load, regions, top, seatTotal: events.reduce((n, e) => n + sizeOf(e).seats, 0) }
-  }, [store, eventId])
+    return { bookings, people, events, status, result, load, split: place.region ? bus : regions, top, seatTotal: events.reduce((n, e) => n + sizeOf(e).seats, 0) }
+  }, [store, place, places])
 
   const statusParts: Part[] = [
     { key: 'done', name: INTERVIEW_LABEL.done, value: d.status.done, color: GOOD, ink: 'dark' },
@@ -102,35 +113,45 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
     return days[days.length - 1]
   }
 
+  // the queue is filtered by event: one event under the filter opens as that event, several are pointed at row by row
+  const goQueue = (day: Date, status?: InterviewStatus) => {
+    if (!filterLabel(place) || d.bookings.length === 0) return onGo('queue', { day, event: 'all', preset: { status } })
+    if (d.events.length === 1) return onGo('queue', { day, event: d.events[0].id, preset: { status } })
+    const emails = d.bookings.filter((b) => !status || b.status === status).map((b) => b.email.toLowerCase())
+    onGo('queue', { day, preset: { status }, spot: { text: `คิวของ ${filterLabel(place)}`, emails, status } })
+  }
+
   const pickStation = (key: string) => {
-    if (key === 'people') onGo('candidates', { event: 'all' })
-    else if (key === 'booked') onGo('queue', { day: firstBusyDay(d.bookings.map((b) => b.date)) })
-    else if (key === 'done') onGo('queue', { day: dayOf('done'), preset: { status: 'done' } })
+    if (key === 'people') onGo('candidates')
+    else if (key === 'booked') goQueue(firstBusyDay(d.bookings.map((b) => b.date)))
+    else if (key === 'done') goQueue(dayOf('done'), 'done')
     else onGo('candidates', { preset: { result: 'pass' } })
   }
-  const pickStatus = (key: string) => onGo('queue', { day: dayOf(key as InterviewStatus), preset: { status: key as InterviewStatus } })
+  const pickStatus = (key: string) => goQueue(dayOf(key as InterviewStatus), key as InterviewStatus)
   const pickResult = (key: string) => onGo('candidates', { preset: { result: key as Result } })
 
   /** the candidates page, showing exactly the people counted in that bar */
-  const pickRegion = (name: string) => {
-    const emails = d.regions.find((r) => r.name === name)?.emails ?? []
-    if (emails.length) onGo('candidates', { spot: { text: `ผู้สมัคร${name === 'ยังไม่เลือกภาค' ? 'ที่ยังไม่เลือกภาค' : name} ${emails.length} คน`, emails } })
+  const pickSplit = (name: string) => {
+    const emails = d.split.find((r) => r.name === name)?.emails ?? []
+    if (!emails.length) return
+    // nobody can filter for "not chosen yet", so those people are listed by name
+    if (name === NO_REGION || name === NO_BU) return onGo('candidates', { place, spot: { text: `ผู้สมัครที่${name} ${emails.length} คน`, emails } })
+    onGo('candidates', { place: place.region ? { ...place, bu: BUS.find((b) => b.label === name)?.id ?? '' } : { ...place, region: name } })
   }
 
   // the applicant route: each station is one step of the process
   const route: Station[] = [
     {
       key: 'people',
-      // everyone, whichever event is picked: nobody has a region until they book, so a per-event count would only repeat "booked"
       label: 'ผู้สมัครทั้งหมด',
-      value: store.accounts.length,
+      value: d.people.length,
     },
     {
       key: 'booked',
       label: 'จองคิวแล้ว',
       value: d.bookings.length,
       leg: 'ของผู้สมัคร',
-      note: d.all ? `ที่นั่งทั้งหมด ${d.seatTotal}` : `จาก ${d.seatTotal} ที่นั่ง`,
+      note: `ที่นั่งทั้งหมด ${d.seatTotal}`,
     },
     {
       key: 'done',
@@ -155,7 +176,7 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
           <h1>แดชบอร์ด</h1>
         </div>
         {/* one filter, scoping everything below */}
-        <EventSelect events={store.events} value={eventId} onChange={onEvent} />
+        <PlaceFilter people={everyone} {...choices} value={place} onChange={onPlace} />
       </header>
 
       <div className="viz-route">
@@ -189,10 +210,10 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
 
         <ChartCard
           className="half"
-          title="ผู้สมัครแต่ละภูมิภาค"
-          table={{ head: ['ภูมิภาค', 'จำนวนผู้สมัคร'], rows: d.regions.map((r) => [r.name, r.emails.length]) }}
+          title={place.region ? `ผู้สมัครแต่ละ BU · ${place.region}` : 'ผู้สมัครแต่ละภูมิภาค'}
+          table={{ head: [place.region ? 'BU' : 'ภูมิภาค', 'จำนวนผู้สมัคร'], rows: d.split.map((r) => [r.name, r.emails.length]) }}
         >
-          <RankedBars rows={d.regions.map((r) => ({ key: r.name, name: r.name, value: r.emails.length }))} unit="คน" onPick={pickRegion} />
+          <RankedBars rows={d.split.map((r) => ({ key: r.name, name: r.name, value: r.emails.length }))} unit="คน" onPick={pickSplit} />
         </ChartCard>
 
         <ChartCard

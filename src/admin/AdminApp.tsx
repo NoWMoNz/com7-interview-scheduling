@@ -11,7 +11,7 @@ import { UsersPage } from './UsersPage'
 import { EventsPage } from './EventsPage'
 import { EmailPrompt } from './EmailPrompt'
 import { ProfileSetup } from './ProfileSetup'
-import { myRegions } from '../regions'
+import { ANYWHERE, myRegions, type PlaceFilter } from '../regions'
 import { AnnouncePage } from './AnnouncePage'
 import { DashboardPage } from './DashboardPage'
 import { SpotBar } from './SpotBar'
@@ -55,6 +55,7 @@ export function AdminApp() {
   const [day, setDay] = useState(() => firstBusyDay(store.bookings.map((b) => b.date)))
   const [open, setOpen] = useState<string | null>(null) // candidate email shown in the drawer
   const [pickedEvent, setPickedEvent] = useState('all') // event the pages are filtered to
+  const [place, setPlace] = useState<PlaceFilter>(ANYWHERE) // region and BU the dashboard and the candidates page show
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [preset, setPreset] = useState<Preset>({}) // filters the next page opens with (set by dashboard drill-downs)
   const [spot, setSpot] = useState<Spot | null>(null) // rows another page sent the person to look at
@@ -65,9 +66,11 @@ export function AdminApp() {
   const goTo = (p: AdminPage, o?: GoOpts) => {
     setPage(p)
     if (o?.day) setDay(o.day)
-    // pointing at something: widen to every event so it can't be filtered out of sight
-    if (o?.spot) setPickedEvent('all')
+    // pointing at something: widen to every event and region so it can't be filtered out of sight
+    if (o?.spot) setPickedEvent(o.event ?? 'all')
     else if (o?.event) setPickedEvent(o.event)
+    if (o?.place) setPlace(o.place)
+    else if (o?.spot && p === 'candidates') setPlace(ANYWHERE)
     setPreset(o?.preset ?? {})
     setSpot(o?.spot ?? null)
   }
@@ -99,6 +102,7 @@ export function AdminApp() {
         <AdminLogin
           onSuccess={(s) => {
             setPage('dashboard')
+            setPlace(ANYWHERE) // someone else may have been signed in on this page before
             toast(`สวัสดี${s.name} เข้าสู่ระบบแล้ว`)
           }}
         />
@@ -208,7 +212,7 @@ export function AdminApp() {
             transition={{ duration: 0.16 }}
           >
             {spot && current !== 'dashboard' && <SpotBar spot={spot} onClear={() => setSpot(null)} />}
-            {current === 'dashboard' && <DashboardPage store={store} eventId={eventId} onEvent={setPickedEvent} onGo={goTo} />}
+            {current === 'dashboard' && <DashboardPage store={store} place={place} onPlace={setPlace} onGo={goTo} />}
             {current === 'queue' && noRegion && noRegionNotice}
             {current === 'queue' && !noRegion && (
               <QueuePage
@@ -227,8 +231,9 @@ export function AdminApp() {
             {current === 'candidates' && !noRegion && (
               <CandidatesPage
                 store={view}
-                eventId={eventId}
-                onEvent={setPickedEvent}
+                role={me.role}
+                place={place}
+                onPlace={setPlace}
                 onOpen={setOpen}
                 initialFilter={preset.result}
                 initialQuery={preset.q}

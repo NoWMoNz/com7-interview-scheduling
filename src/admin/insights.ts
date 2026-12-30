@@ -3,6 +3,7 @@
 
 import { dateKey, formatShort, interviewDateTime, startOfDay } from '../data'
 import { eventLabel, fromIso, sizeOf } from '../events'
+import type { PlaceFilter } from '../regions'
 import { firstName, parseKey, type InterviewStatus, type Result, type Role, type useStore } from '../store'
 
 export type AdminPage = 'dashboard' | 'queue' | 'candidates' | 'announce' | 'events' | 'links' | 'users' | 'howto'
@@ -21,8 +22,8 @@ export type Spot = {
   status?: InterviewStatus
 }
 
-/** where to go: the page, plus the day / event / filters it should open on */
-export type GoOpts = { day?: Date; event?: string; preset?: Preset; spot?: Spot }
+/** where to go: the page, plus the day / event / region and BU / filters it should open on */
+export type GoOpts = { day?: Date; event?: string; place?: PlaceFilter; preset?: Preset; spot?: Spot }
 export type Tone = 'now' | 'warn' | 'info' | 'ok'
 
 export type Insight = {

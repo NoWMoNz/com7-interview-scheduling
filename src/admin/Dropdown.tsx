@@ -8,6 +8,8 @@ export type DropdownOption = {
   label: string
   /** small grey text under the label */
   hint?: string
+  /** how many it holds, at the right edge */
+  count?: number
   /** a status colour shown as a dot: matches the queue's station colours */
   tone?: 'idle' | 'warn' | 'ok' | 'bad'
   /** dimmed, for things that are switched off */
@@ -25,12 +27,16 @@ type Props = {
   /** pill = toolbar filter, compact = inline status picker */
   size?: 'pill' | 'compact'
   className?: string
+  /** the tallest the list may get before it scrolls */
+  maxHeight?: number
+  /** the narrowest the list may be, when its choices are longer than the control */
+  listWidth?: number
 }
 
 const GAP = 8
 const MAX_H = 320
 
-export function Dropdown({ options, value, onChange, label, icon, size = 'pill', className = '' }: Props) {
+export function Dropdown({ options, value, onChange, label, icon, size = 'pill', className = '', maxHeight = MAX_H, listWidth = 220 }: Props) {
   const reduce = useReducedMotion()
   const uid = useId()
   const btnRef = useRef<HTMLButtonElement>(null)
@@ -53,14 +59,14 @@ export function Dropdown({ options, value, onChange, label, icon, size = 'pill',
     const r = btn.getBoundingClientRect()
     const below = window.innerHeight - r.bottom - GAP - 12
     const above = r.top - GAP - 12
-    const flip = below < Math.min(MAX_H, options.length * 52 + 16) && above > below
-    const maxH = Math.max(160, Math.min(MAX_H, flip ? above : below))
-    const width = Math.max(r.width, 220)
+    const flip = below < Math.min(maxHeight, options.length * 52 + 16) && above > below
+    const maxH = Math.max(160, Math.min(maxHeight, flip ? above : below))
+    const width = Math.max(r.width, listWidth)
     const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12))
     setPos(
       flip ? { left, bottom: window.innerHeight - r.top + GAP, width, maxH } : { left, top: r.bottom + GAP, width, maxH },
     )
-  }, [options.length])
+  }, [options.length, maxHeight, listWidth])
 
   useLayoutEffect(() => {
     if (open) place()
@@ -222,6 +228,7 @@ export function Dropdown({ options, value, onChange, label, icon, size = 'pill',
                     <span className="adm-dd-lbl">{o.label}</span>
                     {o.hint && <small>{o.hint}</small>}
                   </span>
+                  {o.count !== undefined && <b className={`adm-dd-count${o.count === 0 ? ' none' : ''}`}>{o.count}</b>}
                   <svg className="adm-dd-tick" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                     <path
                       d="m5 12.5 4.5 4.5L19 7.5"

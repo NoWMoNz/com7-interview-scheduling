@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { byRegion, joinRegions, mayBook, myRegions, regionOptions, splitRegions, worksOn } from './regions'
+import { byRegion, inPlace, joinRegions, mayBook, myRegions, placeOf, regionOptions, splitRegions, worksOn } from './regions'
+import { placeChoices, placesOf } from './admin/places'
 import { buOfSheet, buOfText } from '../supabase/functions/_shared/bu'
 
 describe('regions kept in one text field', () => {
@@ -83,5 +84,40 @@ describe('BU', () => {
   })
   it('an interviewer goes with the events of their regions and BU', () => {
     expect([north, northCare, south].map((e) => worksOn({ region: 'ภาคเหนือ, ภาคใต้', bu: 'icare' }, e))).toEqual([false, true, false])
+  })
+})
+
+describe('narrowing a page to a region and BU', () => {
+  const store = {
+    events: [{ id: 'e-i', name: 'ภาคตะวันออก', bu: 'icare' }],
+    bookings: [{ email: 'Booked@x.com', eventId: 'e-i' }],
+    applications: [{ email: 'old@x.com', positionType: 'ภาคเหนือ' }],
+    accounts: [
+      { email: 'booked@x.com', sheet: { region: 'ภาคตะวันออก', bu: '' } },
+      { email: 'wait@x.com', sheet: { region: 'ภาค ตะวันออก', bu: 'icare' } },
+      { email: 'hq@x.com', sheet: { region: 'ภาคตะวันออก', bu: '' } },
+      { email: 'south@x.com', sheet: { region: 'ภาคใต้', bu: 'banana' } },
+      { email: 'old@x.com' },
+    ],
+  } as unknown as Parameters<typeof placesOf>[0]
+  const places = placesOf(store)
+  const who = (region: string, bu: '' | 'banana' | 'icare') => [...places].filter(([, p]) => inPlace({ region, bu }, p)).map(([e]) => e)
+
+  it('counts people who have not booked, under what the sheet says', () => {
+    expect(who('ภาคตะวันออก', 'icare')).toEqual(['booked@x.com', 'wait@x.com'])
+    expect(who('ภาคใต้', '')).toEqual(['south@x.com'])
+    expect(who('ภาคเหนือ', '')).toEqual(['old@x.com'])
+    expect(who('', '')).toHaveLength(5)
+  })
+
+  it('counts someone who may choose a BU only under "every BU" until they book', () => {
+    expect(who('ภาคตะวันออก', '')).toContain('hq@x.com')
+    expect([...who('ภาคตะวันออก', 'icare'), ...who('ภาคตะวันออก', 'banana')]).not.toContain('hq@x.com')
+    expect(placeOf({ name: 'ภาคใต้', bu: 'icare' }, { region: 'ภาคใต้', bu: '' })).toEqual({ name: 'ภาคใต้', bu: 'icare' })
+  })
+
+  it('offers an interviewer only the regions and BU of their own events', () => {
+    expect(placeChoices(store, null, { region: '', bu: '' })).toEqual({ regions: ['ภาคตะวันออก'], bus: ['icare'] })
+    expect(placeChoices(store, ['ภาคใต้', 'ภาคตะวันออก'], { region: '', bu: '' })).toEqual({ regions: ['ภาคใต้', 'ภาคตะวันออก'], bus: ['banana', 'icare'] })
   })
 })

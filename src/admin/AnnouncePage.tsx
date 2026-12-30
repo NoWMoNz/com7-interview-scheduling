@@ -168,6 +168,13 @@ function EventAnnounce({ ev, store, now, onGo, toast }: DetailProps) {
     setConfirm(null)
   }
 
+  // the people counted in that tile, by name on the candidates page
+  const showNames = (r: Result, name: string) => {
+    const results = new Map(store.accounts.map((a) => [a.email.toLowerCase(), a.result ?? 'pending']))
+    const emails = store.bookings.filter((b) => b.eventId === ev.id).map((b) => b.email.toLowerCase()).filter((e) => (results.get(e) ?? 'pending') === r)
+    onGo('candidates', { event: ev.id, spot: { text: `${eventLabel(ev)} · ${name} ${emails.length} คน`, emails } })
+  }
+
   return (
     <div className="adm-ann-grid">
       {/* left: where this event stands, who is in it, and when it goes out — one card, read top to bottom */}
@@ -215,7 +222,7 @@ function EventAnnounce({ ev, store, now, onGo, toast }: DetailProps) {
               className={`adm-ann-tile ${r}`}
               disabled={n === 0}
               aria-label={`${name} ${n} คน${n > 0 ? ' — ดูรายชื่อ' : ''}`}
-              onClick={() => onGo('candidates', { event: ev.id, preset: { result: r } })}
+              onClick={() => showNames(r, name)}
             >
               <span>
                 <i aria-hidden />

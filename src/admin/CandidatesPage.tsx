@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Spot } from './insights'
 import { formatShort } from '../data'
-import { eventLabel, placeLabel } from '../events'
+import { placeLabel } from '../events'
+import { inPlace, type PlaceFilter as Place } from '../regions'
 import { contactEmail, realEmail } from '../application'
-import { parseKey, useStore, type Result } from '../store'
-import { INTERVIEW_LABEL, RESULTS, RESULT_LABEL, formatPhone, initial } from './labels'
-import { EventSelect } from './EventSelect'
+import { parseKey, useStore, type Result, type Role } from '../store'
+import { INTERVIEW_LABEL, REGIONS, RESULTS, RESULT_LABEL, formatPhone, initial } from './labels'
+import { PlaceFilter } from './PlaceFilter'
+import { filterLabel, placeChoices, placesOf } from './places'
 import { IcDownload, IcSearch } from './icons'
 import { candidatesCsv, download } from './exportCsv'
 
 type Props = {
   store: ReturnType<typeof useStore>
-  eventId: string
-  onEvent: (id: string) => void
+  role: Role
+  place: Place
+  onPlace: (v: Place) => void
   onOpen: (email: string) => void
   /** open already filtered (from the dashboard) */
   initialFilter?: Result
@@ -24,7 +27,7 @@ type Props = {
 
 type Filter = 'all' | Result
 
-export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter, initialQuery, spot = null, toast }: Props) {
+export function CandidatesPage({ store, role, place, onPlace, onOpen, initialFilter, initialQuery, spot = null, toast }: Props) {
   const [q, setQ] = useState(initialQuery ?? '')
   const [filter, setFilter] = useState<Filter>(initialFilter ?? 'all')
 
@@ -47,25 +50,26 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
         return (y.a.createdAt ?? 0) - (x.a.createdAt ?? 0)
       })
   }, [store])
-  // with an event picked, only the people who booked it
-  const inEventAll = eventId === 'all' ? rows : rows.filter((r) => r.b?.eventId === eventId)
+  const places = useMemo(() => placesOf(store), [store])
+  const people = useMemo(() => [...places.values()], [places])
+  const choices = useMemo(() => placeChoices(store, role === 'admin' ? REGIONS : null, place), [store, role, place])
+  const hereAll = rows.filter((r) => inPlace(place, places.get(r.a.email.toLowerCase())!))
   // with a note being pointed at, only the people it is about
-  const inEvent = spot?.emails ? inEventAll.filter((r) => spot.emails?.includes(r.a.email.toLowerCase())) : inEventAll
+  const here = spot?.emails ? hereAll.filter((r) => spot.emails?.includes(r.a.email.toLowerCase())) : hereAll
 
   const needle = q.trim().toLowerCase()
-  const shown = inEvent.filter(
+  const shown = here.filter(
     (r) =>
       (filter === 'all' || r.result === filter) &&
       (!needle || [r.a.name, r.mail, r.a.university, r.a.major].some((v) => v.toLowerCase().includes(needle))),
   )
   // exports exactly the rows on screen, so the filters above decide what goes in the file
   const exportShown = () => {
-    const ev = store.events.find((e) => e.id === eventId)
     const stamp = new Date().toISOString().slice(0, 10)
-    download(`ผู้สมัคร-${ev ? eventLabel(ev).replace(/\s*\/\s*/g, '-') : 'ทั้งหมด'}-${stamp}.csv`, candidatesCsv(shown, store.events, store.applications))
+    download(`ผู้สมัคร-${filterLabel(place).replace(/\s*[/·]\s*/g, '-') || 'ทั้งหมด'}-${stamp}.csv`, candidatesCsv(shown, store.events, store.applications))
     toast(`ดาวน์โหลดข้อมูลผู้สมัคร ${shown.length} คนแล้ว`)
   }
-  const count = (f: Filter) => (f === 'all' ? inEvent.length : inEvent.filter((r) => r.result === f).length)
+  const count = (f: Filter) => (f === 'all' ? here.length : here.filter((r) => r.result === f).length)
 
   return (
     <section className="adm-page">
@@ -73,14 +77,17 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
         <div>
           <h1>ผู้สมัคร</h1>
         </div>
-        <button className="adm-btn" onClick={exportShown} disabled={shown.length === 0}>
-          <IcDownload width={18} height={18} />
-          Export ข้อมูล ({shown.length})
-        </button>
+        <div className="adm-head-side">
+          {/* the same spot as on the dashboard, and the same choice: it follows from page to page */}
+          <PlaceFilter people={people} {...choices} value={place} onChange={onPlace} />
+          <button className="adm-btn" onClick={exportShown} disabled={shown.length === 0}>
+            <IcDownload width={18} height={18} />
+            Export ข้อมูล ({shown.length})
+          </button>
+        </div>
       </header>
 
       <div className="adm-tools">
-        <EventSelect events={store.events} value={eventId} onChange={onEvent} />
         <label className="adm-searchbox wide">
           <IcSearch width={18} height={18} />
           <input
@@ -151,7 +158,7 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
                     ) : (
                       <span className="adm-dim">ยังไม่จองคิว</span>
                     )}
-                    <small className="adm-block">{placeLabel(b && store.events.find((e) => e.id === b.eventId), a.sheet)}</small>
+                    <small className="adm-block at">{placeLabel(b && store.events.find((e) => e.id === b.eventId), a.sheet)}</small>
                   </td>
                   <td>
                     <span className={`adm-badge r-${result}`}>{RESULT_LABEL[result]}</span>

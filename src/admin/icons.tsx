@@ -75,6 +75,22 @@ export const IcClose = (p: P) => (
   </svg>
 )
 
+/** a map pin: the region */
+export const IcPin = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 21s-7-6-7-11.200a7 7 0 0 1 14 0C19 15 12 21 12 21z" />
+    <circle cx="12" cy="9.800" r="2.500" />
+  </svg>
+)
+
+/** a shop front: the BU */
+export const IcShop = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4.500 4.500h15l1.500 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z" />
+    <path d="M5 12.500v7h14v-7M10 19.500v-4h4v4" />
+  </svg>
+)
+
 export const IcSearch = (p: P) => (
   <svg {...base(p)}>
     <circle cx="11" cy="11" r="6.500" />

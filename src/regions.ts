@@ -3,7 +3,7 @@
 
 import { fitsBu, type BuOrAny } from '../supabase/functions/_shared/bu'
 
-type Place = { name: string; bu: BuOrAny }
+export type Place = { name: string; bu: BuOrAny }
 
 /** region names compare without spaces or zero-width characters (same rule as region_key() in the database) */
 const regionKey = (s: string) => s.replace(/[\s\u200b-\u200d\ufeff]/g, '')
@@ -53,3 +53,15 @@ export function myRegions(who: { userId: string; region: string; bu: BuOrAny }, 
   const waiting = splitRegions(who.region).filter((r) => !events.some((e) => sameRegion(e.name, r) && fitsBu(who.bu, e.bu)))
   return unique([...on, ...waiting])
 }
+
+/** what HR narrows a page to; '' = any */
+export type PlaceFilter = { region: string; bu: BuOrAny }
+
+export const ANYWHERE: PlaceFilter = { region: '', bu: '' }
+
+/** where a candidate belongs: the event they booked, or before that what HR's sheet says; name '' = not known */
+export const placeOf = (ev?: Place, sheet?: { region: string; bu: BuOrAny }, applied = ''): Place =>
+  ev ? { name: ev.name, bu: ev.bu } : { name: sheet?.region || applied, bu: sheet?.bu ?? '' }
+
+/** does this fall under the filter? Someone who has not chosen a BU yet counts only while every BU is shown */
+export const inPlace = (f: PlaceFilter, at: Place) => (!f.region || sameRegion(at.name, f.region)) && (!f.bu || at.bu === f.bu)
