@@ -10,7 +10,7 @@ import type { Application } from './application'
 import { fromIso, interviewDays, slotsOfDay, type EventDef, type EventEdit, type EventInput } from './events'
 import { CANDIDATE_STORAGE_KEY, area, staffEmail, supabase } from './supabase'
 import { hasRegion, splitRegions, worksOn } from './regions'
-import { toBu, type BuOrAny } from '../supabase/functions/_shared/bu'
+import { fitsBu, toBu, type BuOrAny } from '../supabase/functions/_shared/bu'
 import type { Prefill } from './prefill'
 import type { HrNotes, Slip } from '../supabase/functions/_shared/person'
 import type { Quota } from './quota'
@@ -138,7 +138,9 @@ async function remote(run: () => PromiseLike<{ error: { message: string } | null
     const { error } = await run()
     if (!error) return
     console.error(error)
-    report(error.message.includes('slot_full') ? 'คิวนี้เต็มแล้ว เลือกคิวอื่นแทน' : message)
+    if (error.message.includes('slot_full')) report('คิวนี้เต็มแล้ว เลือกคิวอื่นแทน')
+    else if (error.message.includes('interviewer_bu')) report('เพิ่มผู้สัมภาษณ์ไม่ได้ ต้องเป็น BU เดียวกับอีเวนต์')
+    else report(message)
   } catch (e) {
     console.error(e)
     report('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้ง')
@@ -624,16 +626,21 @@ export const newEventId = () => `evt-${Date.now().toString(36)}${Math.floor(Math
 
 export const findEvent = (id: string) => state.events.find((e) => e.id === id)
 
-/** a new event's insert still in flight: the rows that point at it (its interviewers) wait for it */
+/** an event's save still in flight: its interviewers wait for it, since the server checks them against the event's BU */
 const eventWrites = new Map<string, Promise<void>>()
+
+function writeEvent(id: string, write: Promise<void>) {
+  eventWrites.set(id, write)
+  void write.finally(() => {
+    if (eventWrites.get(id) === write) eventWrites.delete(id)
+  })
+}
 
 export function createEvent(input: EventInput): EventDef {
   const ev: EventDef = { ...input, id: newEventId(), createdAt: Date.now(), edits: [] }
   state.events = [...state.events, ev]
   emit()
-  const write = remote(() => supabase.from('events').insert(eventRow(ev)), ['events'])
-  eventWrites.set(ev.id, write)
-  void write.finally(() => eventWrites.delete(ev.id))
+  writeEvent(ev.id, remote(() => supabase.from('events').insert(eventRow(ev)), ['events']))
   return ev
 }
 
@@ -655,7 +662,7 @@ export async function setInterviewers(eventId: string, staffIds: string[]) {
 export function updateEvent(id: string, patch: Partial<EventDef>) {
   state.events = state.events.map((e) => (e.id === id ? { ...e, ...patch } : e))
   emit()
-  void remote(() => supabase.from('events').update(eventRow(patch)).eq('id', id), ['events'])
+  writeEvent(id, remote(() => supabase.from('events').update(eventRow(patch)).eq('id', id), ['events']))
 }
 
 /** an edit HR made through the event form or switch: saved together with who made it, when and why */
@@ -951,10 +958,9 @@ async function leaveRegionEvents(before: Staff, after: Pick<Staff, 'region' | 'b
   const kept = splitRegions(after.region)
   for (const ev of state.events) {
     const now = state.interviewers.get(ev.id) ?? []
-    if (!now.includes(before.userId) || !hasRegion(splitRegions(before.region), ev.name)) continue
-    // with the same BU, an event of the other one that HR put them on by hand stays
-    const leaves = !hasRegion(kept, ev.name) || (before.bu !== after.bu && !worksOn(after, ev))
-    if (leaves) await setInterviewers(ev.id, now.filter((id) => id !== before.userId))
+    if (!now.includes(before.userId)) continue
+    const unticked = hasRegion(splitRegions(before.region), ev.name) && !hasRegion(kept, ev.name)
+    if (unticked || !fitsBu(after.bu, ev.bu)) await setInterviewers(ev.id, now.filter((id) => id !== before.userId))
   }
 }
 

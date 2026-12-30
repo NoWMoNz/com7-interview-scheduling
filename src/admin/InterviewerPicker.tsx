@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import type { Staff } from '../store'
-import { buLabel } from '../../supabase/functions/_shared/bu'
+import { buLabel, type BuOrAny } from '../../supabase/functions/_shared/bu'
 import { IcClose, IcSearch } from './icons'
 import { initial } from './labels'
 
@@ -10,7 +10,19 @@ const placeOf = (s: Staff) => [s.region, buLabel(s.bu)].filter(Boolean).join(' �
  * The interviewers of one event: who is chosen sits on top as a list, and a search box finds the rest by name,
  * username or email. Nobody shows up as a row until they are picked, so an event with a long staff list stays short.
  */
-export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; value: string[]; onChange: (ids: string[]) => void }) {
+export function InterviewerPicker({
+  staff,
+  bu,
+  value,
+  onChange,
+}: {
+  /** the people who may be picked: those of the event's BU */
+  staff: Staff[]
+  /** the event's BU, to say why someone cannot be found; '' = not chosen yet */
+  bu: BuOrAny
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const listId = useId()
@@ -54,6 +66,7 @@ export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; 
         <p className="adm-who-none">ยังไม่ได้เลือกผู้สัมภาษณ์ ค้นหาชื่อด้านล่างเพื่อเพิ่ม</p>
       )}
 
+      {bu && <small className="adm-dim">เลือกได้เฉพาะผู้สัมภาษณ์ BU {buLabel(bu)} เพราะแต่ละคนเห็นได้แค่ผู้สมัครของ BU ตัวเอง</small>}
       <div className="adm-who-find">
         <label className="adm-searchbox">
           <IcSearch width={18} height={18} />
@@ -88,7 +101,7 @@ export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; 
         {open && (
           <ul id={listId} className="adm-who-results" role="listbox" aria-label="ผลการค้นหา">
             {found.length === 0 ? (
-              <li className="adm-who-empty">{needle ? 'ไม่พบชื่อที่ค้นหา' : 'เลือกครบทุกคนแล้ว'}</li>
+              <li className="adm-who-empty">{needle ? `ไม่พบชื่อที่ค้นหา${bu ? `ใน BU ${buLabel(bu)}` : ''}` : 'เลือกครบทุกคนแล้ว'}</li>
             ) : (
               found.map((s) => (
                 <li key={s.userId} role="option" aria-selected={false} aria-disabled={!s.email}>

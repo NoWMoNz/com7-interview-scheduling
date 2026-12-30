@@ -11,7 +11,7 @@ import { REGIONS, formatStamp } from './labels'
 import { InterviewerPicker } from './InterviewerPicker'
 import { AdmDate, AdmSuggest, AdmTime } from './Pickers'
 import { worksOn } from '../regions'
-import { BUS, buLabel, buOfText, type BuOrAny } from '../../supabase/functions/_shared/bu'
+import { fitsBu, BUS, buLabel, buOfText, type BuOrAny } from '../../supabase/functions/_shared/bu'
 
 type Props = {
   store: ReturnType<typeof useStore>
@@ -331,7 +331,7 @@ function EventForm({
   const [f, setF] = useState<Form>(() => initialForm(orig))
   // what the BU box holds; f.bu is the BU it names, '' while it names none
   const [buText, setBuText] = useState(() => buLabel(orig?.bu ?? ''))
-  const [who, setWho] = useState<string[]>(picked)
+  const [chosen, setWho] = useState<string[]>(picked)
   const [err, setErr] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [now] = useState(() => Date.now())
@@ -348,7 +348,17 @@ function EventForm({
     setF((s) => ({ ...s, [key]: value }))
     setErr(null)
     if ((key === 'name' || key === 'bu') && !orig && !pickedByHand.current) setWho(regionMates({ ...f, [key]: value }))
+    // an existing event moved to the other BU: its interviewers there take over from the ones who no longer fit
+    if (key === 'bu' && orig && value && value !== orig.bu) {
+      const others = regionMates({ ...f, bu: value as Form['bu'] })
+      setWho((w) => [...w, ...others.filter((id) => !w.includes(id))])
+    }
   }
+
+  // only this BU's interviewers can be on the event (the database refuses the rest); picks of the other BU are kept
+  // aside while the form is open, so switching the BU back brings them back
+  const fitting = staff.filter((s) => fitsBu(s.bu, f.bu))
+  const who = chosen.filter((id) => fitting.some((s) => s.userId === id))
 
   const mates = regionMates(f)
   const missing = mates.filter((id) => !who.includes(id))
@@ -510,18 +520,19 @@ function EventForm({
               className="adm-link"
               onClick={() => {
                 pickedByHand.current = true
-                setWho([...who, ...missing])
+                setWho([...chosen, ...missing])
               }}
             >
               เพิ่มผู้สัมภาษณ์ {eventLabel({ name: f.name.trim(), bu: f.bu })} ที่ยังไม่ได้เลือก ({missing.length} คน)
             </button>
           )}
           <InterviewerPicker
-            staff={staff}
+            staff={fitting}
+            bu={f.bu}
             value={who}
             onChange={(ids) => {
               pickedByHand.current = true
-              setWho(ids)
+              setWho([...ids, ...chosen.filter((id) => !who.includes(id))])
             }}
           />
         </fieldset>
