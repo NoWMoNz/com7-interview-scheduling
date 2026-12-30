@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { timeGrid } from './events'
+import { timeGrid, placeLabel } from './events'
 
 const times = (dayStart: string, dayEnd: string, minutes: number, lunch = false) =>
   timeGrid({ dayStart, dayEnd, minutes, lunch }).map((s) => `${s.time}-${s.end}`)
@@ -18,5 +18,18 @@ describe('the time grid of an interview day', () => {
       '09:00-09:45', '09:50-10:35', '10:40-11:25',
       '13:00-13:45', '13:50-14:35', '14:40-15:25', '15:30-16:15',
     ])
+  })
+})
+
+describe('placeLabel', () => {
+  const sheet = { region: 'ภาคใต้', bu: 'banana' as const }
+  it('is the booked event, or the region and BU on the sheet before that', () => {
+    expect(placeLabel({ name: 'ภาคเหนือ', bu: 'icare' }, sheet)).toBe('ภาคเหนือ · iCare')
+    expect(placeLabel(undefined, sheet)).toBe('ภาคใต้ · BaNANA / Studio7')
+  })
+  it('leaves out what the sheet does not say', () => {
+    expect(placeLabel(undefined, { region: 'ภาคใต้', bu: '' })).toBe('ภาคใต้')
+    expect(placeLabel(undefined, { region: '', bu: 'icare' })).toBe('iCare')
+    expect(placeLabel()).toBe('')
   })
 })

@@ -40,6 +40,10 @@ export type EventInput = Omit<EventDef, 'id' | 'createdAt' | 'edits'>
 /** "ภาคเหนือ · iCare": one region can have an event per BU, so the region alone does not tell them apart */
 export const eventLabel = (ev: Pick<EventDef, 'name' | 'bu'>) => (ev.bu ? `${ev.name} · ${buLabel(ev.bu)}` : ev.name)
 
+/** where a candidate belongs: the event they booked, or before that the region and BU on HR's sheet; '' = not known */
+export const placeLabel = (ev?: Pick<EventDef, 'name' | 'bu'>, sheet?: { region: string; bu: BuOrAny }) =>
+  ev ? eventLabel(ev) : sheet ? [sheet.region, buLabel(sheet.bu)].filter(Boolean).join(' · ') : ''
+
 export const MAX_RANGE_DAYS = 180
 
 const LUNCH_START = 12 * 60

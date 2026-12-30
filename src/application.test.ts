@@ -140,4 +140,11 @@ describe('applicationGroups', () => {
     expect(rows).toContainEqual(['ไซส์เสื้อ', 'L'])
     expect(rows).toContainEqual(['ชั้นปี', 'ปี 3'])
   })
+
+  it('shows the region HR knows, even before a booking writes one on the application', () => {
+    const region = (type: string, place?: string) => applicationGroups({ ...base(), positionType: type }, place)[0].rows[0]
+    expect(region('', 'ภาคใต้ · BaNANA / Studio7')).toEqual(['ภาค', 'ภาคใต้ · BaNANA / Studio7'])
+    expect(region('ภาคเหนือ')).toEqual(['ภาค', 'ภาคเหนือ'])
+    expect(region('')).toEqual(['ภาค', '—'])
+  })
 })

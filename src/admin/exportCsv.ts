@@ -2,7 +2,7 @@
 
 import { formatLong } from '../data'
 import { applicationGroups, contactEmail, realEmail, type Application } from '../application'
-import type { EventDef } from '../events'
+import { placeLabel, type EventDef } from '../events'
 import { buLabel } from '../../supabase/functions/_shared/bu'
 import { parseKey, type Account, type Booking } from '../store'
 import { cell } from './csvCell'
@@ -22,7 +22,7 @@ export function candidatesCsv(rows: Row[], events: EventDef[], applications: App
   const lines = rows.map(({ a, b }) => {
     const ev = b && events.find((e) => e.id === b.eventId)
     const app = appOf(a.email)
-    const answers = app ? applicationGroups(app).flatMap((g) => g.rows.map(([, v]) => (v === '—' ? '' : v))) : appHeads.map(() => '')
+    const answers = app ? applicationGroups(app, placeLabel(ev, a.sheet)).flatMap((g) => g.rows.map(([, v]) => (v === '—' ? '' : v))) : appHeads.map(() => '')
     return [
       a.name,
       app ? contactEmail(app) : realEmail(a.email),

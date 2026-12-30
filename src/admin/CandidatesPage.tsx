@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Spot } from './insights'
 import { formatShort } from '../data'
-import { eventLabel } from '../events'
+import { eventLabel, placeLabel } from '../events'
 import { contactEmail, realEmail } from '../application'
 import { parseKey, useStore, type Result } from '../store'
 import { INTERVIEW_LABEL, RESULTS, RESULT_LABEL, formatPhone, initial } from './labels'
@@ -51,7 +51,6 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
   const inEventAll = eventId === 'all' ? rows : rows.filter((r) => r.b?.eventId === eventId)
   // with a note being pointed at, only the people it is about
   const inEvent = spot?.emails ? inEventAll.filter((r) => spot.emails?.includes(r.a.email.toLowerCase())) : inEventAll
-  const eventName = (id: string) => store.events.find((e) => e.id === id)?.name
 
   const needle = q.trim().toLowerCase()
   const shown = inEvent.filter(
@@ -148,11 +147,11 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
                       <>
                         {formatShort(parseKey(b.date))} · {b.time} น.
                         <small className={`adm-block st-text-${b.status}`}>{INTERVIEW_LABEL[b.status]}</small>
-                        <small className="adm-block">{eventName(b.eventId)}</small>
                       </>
                     ) : (
                       <span className="adm-dim">ยังไม่จองคิว</span>
                     )}
+                    <small className="adm-block">{placeLabel(b && store.events.find((e) => e.id === b.eventId), a.sheet)}</small>
                   </td>
                   <td>
                     <span className={`adm-badge r-${result}`}>{RESULT_LABEL[result]}</span>

@@ -4,10 +4,10 @@ import { motion, useIsPresent } from 'framer-motion'
 import { applicationGroups, type Application } from '../application'
 import { formatStamp } from './labels'
 
-type Props = { application: Application; eventName: string; onClose: () => void }
+type Props = { application: Application; place: string; onClose: () => void }
 
 /** an A4 page of the application; "บันทึกเป็น PDF" opens the browser's print dialog, which only prints this sheet */
-export function ApplicationSheet({ application: a, eventName, onClose }: Props) {
+export function ApplicationSheet({ application: a, place, onClose }: Props) {
   // while it fades out it is still mounted: it must not keep catching Esc meant for the drawer
   const present = useIsPresent()
   const presentRef = useRef(present)
@@ -60,11 +60,10 @@ export function ApplicationSheet({ application: a, eventName, onClose }: Props) 
         <header className="sheet-head">
           <h1>ใบสมัคร {a.fullname}</h1>
           <p>
-            {eventName}
-            {a.submittedAt ? ` · ส่งเมื่อ ${formatStamp(a.submittedAt)}` : ''}
+            {[place, a.submittedAt && `ส่งเมื่อ ${formatStamp(a.submittedAt)}`].filter(Boolean).join(' · ')}
           </p>
         </header>
-        {applicationGroups(a).map((g) => (
+        {applicationGroups(a, place).map((g) => (
           <section key={g.title} className="sheet-sec">
             <h2>{g.title}</h2>
             <dl>

@@ -177,14 +177,14 @@ export function checkResume(f: { type: string; size: number; name: string }): st
   return null
 }
 
-/** the answers laid out as labelled rows, for the HR drawer and the print sheet */
-export function applicationGroups(a: Application): { title: string; rows: [string, string][] }[] {
+/** the answers laid out as labelled rows, for the HR drawer and the print sheet. `place` = where HR knows they belong; the application itself only gets a region once they book */
+export function applicationGroups(a: Application, place = ''): { title: string; rows: [string, string][] }[] {
   const dash = (s: string | number | null | undefined) => (s === null || s === undefined || s === '' ? '—' : String(s))
   return [
     {
       title: GROUP_LABEL.job,
       rows: [
-        ['ภาค', dash(a.positionType)],
+        ['ภาค', dash(place || a.positionType)],
         ['จังหวัดที่สะดวกปฏิบัติงาน', dash([a.preferredProvince, a.preferredProvince2, a.preferredProvince3].filter(Boolean).map((v, i) => `${i + 1}. ${v}`).join(' · '))],
       ],
     },

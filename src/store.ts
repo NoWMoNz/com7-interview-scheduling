@@ -30,7 +30,11 @@ export type Account = {
   reviewedAt?: number
   /** the shop a passed candidate goes to (set together with a pass) */
   store?: Shop
+  /** the region and BU on HR's sheet, which their booking is held to (only admins read it) */
+  sheet?: SheetPlace
 }
+
+export type SheetPlace = { region: string; bu: BuOrAny }
 
 /** a shop from HR's zone file: ID, full name and BU, nothing else */
 export type Shop = { id: string; name: string; bu: string }
@@ -75,9 +79,11 @@ export type Staff = {
 
 type Review = { result: Result; reason: string; reviewedAt?: number; store?: Shop }
 
-type Table = 'events' | 'slot_usage' | 'candidates' | 'reviews' | 'bookings' | 'applications' | 'staff' | 'event_interviewers'
+type Table = 'events' | 'slot_usage' | 'candidates' | 'reviews' | 'bookings' | 'applications' | 'staff' | 'event_interviewers' | 'roster_status'
 const PUBLIC: Table[] = ['events', 'slot_usage']
 const ALL: Table[] = ['events', 'slot_usage', 'candidates', 'reviews', 'bookings', 'applications', 'staff', 'event_interviewers']
+/** what a page loads. The sheet's region and BU are for HR only, and Realtime does not carry them (see queue) */
+const LOADED: Table[] = area === 'staff' ? [...ALL, 'roster_status'] : ALL
 
 const state = {
   ready: false,
@@ -87,6 +93,8 @@ const state = {
   events: [] as EventDef[],
   candidates: [] as Account[],
   reviews: new Map<string, Review>(),
+  /** email → where HR's sheet places them (admins only) */
+  places: new Map<string, SheetPlace>(),
   bookings: [] as Booking[],
   applications: [] as Application[],
   staff: [] as Staff[],
@@ -273,6 +281,7 @@ async function load(t: Table): Promise<boolean> {
     if (t === 'applications') state.applications = []
     if (t === 'staff') state.staff = []
     if (t === 'event_interviewers') state.interviewers = new Map()
+    if (t === 'roster_status') state.places = new Map()
     return true
   }
   switch (t) {
@@ -377,13 +386,19 @@ async function load(t: Table): Promise<boolean> {
       }
       break
     }
+    case 'roster_status': {
+      const { data, error } = await everyRow((from, to) => supabase.from('roster_status').select('email, region, bu').order('email').range(from, to))
+      failed = error
+      if (!error) state.places = new Map(data.map((r) => [lower(r.email), { region: r.region, bu: toBu(r.bu) }]))
+      break
+    }
   }
   if (failed) console.error(failed)
   return !failed
 }
 
 /** answers with the tables that could not be read */
-async function reload(tables: Table[] = ALL): Promise<Table[]> {
+async function reload(tables: Table[] = LOADED): Promise<Table[]> {
   const ok = await Promise.all(
     tables.map((t) =>
       load(t).catch((e) => {
@@ -397,7 +412,7 @@ async function reload(tables: Table[] = ALL): Promise<Table[]> {
 }
 
 /** fetch again from the server, e.g. when a scheduled announcement time arrives */
-export const refresh = (tables: Table[] = ALL) => reload(tables)
+export const refresh = (tables: Table[] = LOADED) => reload(tables)
 
 // ---------- realtime ----------
 
@@ -409,6 +424,8 @@ function queue(t: Table) {
   pending.add(t)
   // a candidate's result becomes readable when the event is announced
   if (t === 'events') pending.add('reviews')
+  // someone new signed in: the sheet was read for them just before
+  if (t === 'candidates' && area === 'staff') pending.add('roster_status')
   window.clearTimeout(timer)
   timer = window.setTimeout(() => {
     const tables = [...pending]
@@ -536,6 +553,11 @@ export async function signOut() {
 }
 
 // ---------- accounts ----------
+
+const withPlace = (a: Account): Account => {
+  const sheet = state.places.get(lower(a.email))
+  return sheet ? { ...a, sheet } : a
+}
 
 const withReview = (a: Account): Account => {
   const r = state.reviews.get(lower(a.email))
@@ -989,7 +1011,7 @@ function getSnapshot(): Snapshot {
     snapshot = {
       ready: state.ready,
       userId: state.userId,
-      accounts: state.candidates.map((a) => withSchool(withReview(a), filed.get(lower(a.email)))),
+      accounts: state.candidates.map((a) => withSchool(withPlace(withReview(a)), filed.get(lower(a.email)))),
       bookings: state.bookings,
       staff: state.staff,
       events: state.events,

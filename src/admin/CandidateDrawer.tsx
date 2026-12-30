@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { dateKey, formatLong, formatShort, today } from '../data'
-import { eventLabel, interviewDays } from '../events'
+import { eventLabel, interviewDays, placeLabel } from '../events'
 import { Dropdown } from './Dropdown'
 import { applicationGroups, contactEmail, realEmail } from '../application'
 import type { HrNotes } from '../../supabase/functions/_shared/person'
@@ -77,6 +77,7 @@ function DrawerBody({ email, store, onClose, busyRef, toast, role }: Omit<Props,
   const a = store.accounts.find((x) => x.email.toLowerCase() === email.toLowerCase())!
   const b = store.bookings.find((x) => x.email.toLowerCase() === email.toLowerCase())
   const ev = b && store.events.find((e) => e.id === b.eventId)
+  const place = placeLabel(ev, a.sheet)
   const saved: Result = a.result ?? 'pending'
   const [result, setResult] = useState<Result>(saved)
   const [reason, setReason] = useState(a.reason ?? '')
@@ -104,7 +105,7 @@ function DrawerBody({ email, store, onClose, busyRef, toast, role }: Omit<Props,
   // the application is long: parts fold, and only the job part is open to start with
   const groups = app
     ? [
-        ...applicationGroups(app),
+        ...applicationGroups(app, place),
         // only applications filed while the form still had a resume page carry a file
         ...(app.resume ? [{ title: 'เรซูเม่', rows: [['ไฟล์', app.resume.name]] as [string, string][] }] : []),
       ]
@@ -276,7 +277,7 @@ function DrawerBody({ email, store, onClose, busyRef, toast, role }: Omit<Props,
               </button>
             </div>
             <AnimatePresence>
-              {sheet && <ApplicationSheet key="sheet" application={app} eventName={ev?.name ?? ''} onClose={() => setSheet(false)} />}
+              {sheet && <ApplicationSheet key="sheet" application={app} place={place} onClose={() => setSheet(false)} />}
             </AnimatePresence>
           </>
         ) : (

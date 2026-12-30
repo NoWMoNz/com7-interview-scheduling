@@ -53,13 +53,14 @@ export function DashboardPage({ store, eventId, onEvent, onGo }: Props) {
       }
     })
 
-    // where each person is: the event they booked, or else the region on their application
+    // where each person is: the event they booked, or else the region on HR's sheet, which their booking is held to
     const booking = new Map(bookings.map((b) => [b.email.toLowerCase(), store.events.find((e) => e.id === b.eventId)?.name]))
     const applied = new Map(store.applications.map((a) => [a.email.toLowerCase(), a.positionType]))
+    const sheet = new Map(people.map((a) => [a.email.toLowerCase(), a.sheet?.region]))
     const regions = byRegion(
       people.map((a) => a.email.toLowerCase()),
       events.map((e) => e.name),
-      (email) => booking.get(email) || applied.get(email),
+      (email) => booking.get(email) || sheet.get(email) || applied.get(email),
     )
 
     // universities, largest first; the tail folds into "others"
