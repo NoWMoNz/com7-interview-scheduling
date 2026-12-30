@@ -189,6 +189,128 @@ button:disabled {
   }
 }
 
+/* the first page: a line under the headline, and the whole way through under the mark */
+.entry-lead {
+  margin-bottom: -30px;
+  overflow: hidden;
+}
+
+.entry-lead p {
+  margin: 0;
+  padding-top: 10px;
+  color: #5f6167;
+  font-size: 18px;
+}
+
+.path {
+  max-width: 384px;
+  margin: 20px 7px 0 auto;
+}
+
+.path ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path li {
+  position: relative;
+}
+
+/* the same dashes as the frame behind the card */
+.path li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 31px;
+  top: 48px;
+  bottom: -8px;
+  border-left: 1.5px dashed #b4b4bd;
+}
+
+.path-step {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 18px;
+  align-items: center;
+  column-gap: 16px;
+  width: 100%;
+  padding: 5px 14px 5px 12px;
+  background: none;
+  border: 0;
+  border-radius: 14px;
+  text-align: left;
+  transition: background-color 0.2s;
+}
+
+.path-step:hover {
+  background: #ebebef;
+}
+
+/* the company's diamond, small */
+.path-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 40px;
+  height: 40px;
+  margin-top: 3px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.path-node::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  background: #fff;
+  border: 1.5px solid #b4b4bd;
+  border-radius: 8px;
+  rotate: 45deg;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.path-node > span {
+  position: relative;
+}
+
+.path-step.now .path-node::before {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.path-step:hover .path-node::before {
+  border-color: var(--brand);
+}
+
+.path-text b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.path-text > span {
+  display: block;
+  color: #5f6167;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.path-go {
+  color: #8c8d91;
+  transition: translate 0.2s;
+}
+
+.path-step:hover .path-go {
+  color: var(--ink);
+  translate: 3px 0;
+}
+
 /* a result page has no headline: the dark card sits close under the header, level with the mark */
 .hero.card-only .hero-main {
   padding-top: 56px;
@@ -1366,15 +1488,30 @@ button:disabled {
     padding: 0 20px;
   }
 
+  /* one column: the mark on top, then the page, then the way through */
   .hero-side {
-    position: static;
-    order: -1;
-    padding-top: 28px;
+    display: contents;
   }
 
   .brand-mark {
+    order: -1;
     width: 193px;
+    margin: 28px auto 0;
+  }
+
+  .path {
+    order: 1;
+    width: 100%;
+    max-width: 520px;
     margin: 0 auto;
+  }
+
+  .entry-lead {
+    margin-bottom: -14px;
+  }
+
+  .entry-lead p {
+    font-size: 16px;
   }
 
   .hero-main {
@@ -1457,11 +1594,18 @@ button:disabled {
 /* phones: the header and the login row were too tight (the contact button wrapped over "Careers") */
 @media (max-width: 520px) {
   .brand-mark {
-    width: 160px;
+    width: 136px;
+    margin-top: 16px;
   }
 
-  .hero-side {
-    padding-top: 20px;
+  /* close under the mark, so the first page's button shows without scrolling */
+  .hero-main,
+  .hero.card-only .hero-main {
+    padding-top: 6px;
+  }
+
+  .login .card-lead .muted {
+    font-size: 15px;
   }
 
   .header {
@@ -3406,49 +3550,57 @@ button:disabled {
   grid-area: 1 / 1;
 }
 
-.howto-dots {
+/* how far along: one segment a step, filled up to the one on screen */
+.howto-bar {
   display: flex;
-  gap: 2px;
+  flex: 1;
+  gap: 5px;
+  max-width: 300px;
   margin: 0 0 0 auto;
   padding: 0;
   list-style: none;
 }
 
-.howto-dots button {
+.howto-bar li {
+  flex: 1;
+}
+
+/* the segment is thin, the tap target is not */
+.howto-bar button {
   position: relative;
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 100%;
+  height: 32px;
   padding: 0;
   background: none;
   border: 0;
-  cursor: pointer;
 }
 
-/* the dot itself is drawn small inside a bigger tap target */
-.howto-dots button::before {
+.howto-bar button::before,
+.howto-bar button::after {
   content: '';
   position: absolute;
-  inset: 7px;
-  border-radius: 50%;
+  inset: 13px 0;
+  border-radius: 3px;
   background: #d3d3d8;
-  transition: background-color 0.25s;
+  transition:
+    background-color 0.25s,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.howto-dots button.done::before {
-  background: #9edb8b;
-}
-
-.howto-dots button:hover::before {
-  background: #a9a9b3;
-}
-
-.howto-dot-on {
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
+.howto-bar button::after {
   background: var(--brand);
-  box-shadow: 0 0 0 4px rgba(88, 186, 71, 0.22);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.howto-bar button.done::after,
+.howto-bar button.on::after {
+  transform: none;
+}
+
+.howto-bar button:hover::before {
+  background: #a9a9b3;
 }
 
 .howto-count {
@@ -3626,16 +3778,12 @@ button:disabled {
 
 @media (max-width: 640px) {
   .howto-top {
-    gap: 10px;
+    gap: 16px;
     margin-bottom: 22px;
   }
 
-  .howto-dots {
-    gap: 0;
-  }
-
-  .howto-dots button {
-    width: 18px;
+  .howto-bar {
+    max-width: none;
   }
 
   .howto-count {
@@ -3662,8 +3810,25 @@ button:disabled {
     padding: 3px 9px;
   }
 
+  /* the buttons stay in reach at the foot of the screen, however far the slide has been scrolled */
   .howto-text {
-    min-height: 240px;
+    display: contents;
+  }
+
+  .howto-tips {
+    min-height: 190px;
+    align-content: start;
+  }
+
+  .howto-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    flex-wrap: nowrap;
+    margin: 0 -20px;
+    padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    box-shadow: 0 -10px 18px -14px rgba(34, 37, 43, 0.35);
   }
 
   .howto-tips {

@@ -23,7 +23,7 @@ export const SLIDES: Slide[] = [
     title: 'เช็คผลสัมภาษณ์',
     head: { lines: ['ครั้งแรก เริ่มที่'], tail: '', hl: 'เช็คผลสัมภาษณ์' },
     shot: '01-login',
-    top: 311,
+    top: 265,
     rings: [
       { mark: 'fields', label: 'กรอกเลขบัตรและเบอร์โทร', side: 'above' },
       { mark: 'login', label: 'กด "ผลสัมภาษณ์"', side: 'below' },
@@ -38,7 +38,7 @@ export const SLIDES: Slide[] = [
     title: 'เลือกภาค',
     head: { lines: ['เลือกภาค'], tail: '', hl: 'ที่อยากฝึกงาน' },
     shot: '04-region',
-    top: 491,
+    top: 441,
     rings: [{ mark: 'pick', label: 'แตะการ์ดภาคที่ต้องการ', side: 'below' }],
     tips: [
       { b: 'การ์ดแต่ละภาคบอกข้อมูลไว้ครบ', t: 'ช่วงวันสัมภาษณ์ วันปิดรับจอง และจำนวนคิวที่ยังว่าง' },
@@ -49,7 +49,7 @@ export const SLIDES: Slide[] = [
     title: 'เลือกวัน',
     head: { lines: ['เลือกวันสัมภาษณ์'], tail: '', hl: 'จากปฏิทิน' },
     shot: '05-date',
-    top: 591,
+    top: 541,
     rings: [
       { mark: 'day', label: 'แตะวันที่สะดวก', side: 'above' },
       { mark: 'next', label: 'กด "เลือกเวลา"', side: 'below-left' },
@@ -63,7 +63,7 @@ export const SLIDES: Slide[] = [
     title: 'เลือกเวลา',
     head: { lines: ['เลือกเวลา'], tail: '', hl: 'ที่สะดวก' },
     shot: '06-time',
-    top: 696,
+    top: 646,
     rings: [{ mark: 'slot', label: 'แตะเวลาที่สะดวก', side: 'above' }],
     tips: [
       { b: 'เวลาที่มีเส้นขีดทับ', t: 'แปลว่าคิวเต็มแล้ว ให้เลือกเวลาอื่น' },
@@ -74,7 +74,7 @@ export const SLIDES: Slide[] = [
     title: 'ยืนยันการจอง',
     head: { lines: ['ตรวจรายละเอียด'], tail: 'แล้ว', hl: 'ยืนยันการจอง' },
     shot: '07-confirm',
-    top: 789,
+    top: 739,
     rings: [
       { mark: 'ticket', label: 'ตรวจภาค วัน และเวลา', side: 'above' },
       { mark: 'confirm', label: 'กด "ยืนยันการจอง"', side: 'above' },
@@ -89,7 +89,7 @@ export const SLIDES: Slide[] = [
     title: 'วันสัมภาษณ์',
     head: { lines: ['วันสัมภาษณ์'], tail: 'เข้าห้อง', hl: 'Google Meet' },
     shot: '08-waiting',
-    top: 491,
+    top: 441,
     rings: [
       { mark: 'meet', label: 'ลิงก์ห้องสัมภาษณ์', side: 'below' },
       { mark: 'cancel', label: 'อยากเปลี่ยนวันหรือเวลา', side: 'above-left' },
@@ -104,7 +104,7 @@ export const SLIDES: Slide[] = [
     title: 'ดูผลสัมภาษณ์',
     head: { lines: ['หลังสัมภาษณ์'], tail: '', hl: 'รอดูผลที่นี่' },
     shot: '10-result',
-    top: 204,
+    top: 158,
     rings: [],
     tips: [
       { b: 'ผลจะขึ้นในหน้านี้เอง', t: 'ทันทีที่ HR ประกาศผลของภาคที่คุณสมัคร' },

@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { contactEmail, realEmail } from './application'
 import { Com7Mark } from './components/Com7Mark'
+import { EntryPath } from './components/EntryPath'
 import { Header } from './components/Header'
 import { Headline } from './components/Headline'
 import { Timeline, type StepDef } from './components/Timeline'
@@ -507,6 +508,9 @@ export default function App() {
   // the pages that announce a result are the dark card and the logo: no headline, no phase bar
   const cardOnly = !view && (step === RESULT || (step === 0 && entry !== 'login' && entry !== 'profile'))
 
+  // the first page also says what it is for, and shows the whole way through beside the form
+  const atEntry = !view && step === 0 && entry === 'login'
+
   // headline copy follows the candidate's progress
   const stepHeadline =
     step === WAIT && waitHeadline
@@ -544,6 +548,20 @@ export default function App() {
       <main className={`hero ${cardOnly ? 'card-only' : ''}`}>
         <section className="hero-main">
           {!cardOnly && <Headline phaseKey={headline.key} lines={headline.lines} tail={headline.tail} highlight={headline.hl} />}
+
+          <AnimatePresence initial>
+            {atEntry && (
+              <motion.div
+                key="lead"
+                className="entry-lead"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: { duration: 0.5, delay: 0.5 } }}
+                exit={{ opacity: 0, height: 0, marginBottom: 0, transition: { duration: 0.2 } }}
+              >
+                <p>สำหรับผู้สมัครฝึกงาน COM7 ถ้าผ่านรอบที่ 1 แล้ว จองคิวสัมภาษณ์ต่อได้ที่นี่เลย</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {section > 0 && !view && !cardOnly && <PhaseBar current={section - 1} />}
 
@@ -621,6 +639,17 @@ export default function App() {
 
         <aside className="hero-side">
           <Com7Mark />
+          <AnimatePresence>
+            {atEntry && (
+              <EntryPath
+                key="path"
+                onOpen={(slide) => {
+                  setHowto(slide)
+                  openPanel('howto')
+                }}
+              />
+            )}
+          </AnimatePresence>
         </aside>
       </main>
 

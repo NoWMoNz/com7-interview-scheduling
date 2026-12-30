@@ -80,7 +80,7 @@ export function HowTo({ index, onIndex, onBack, onDone, doneLabel }: Props) {
                 </motion.span>
               </AnimatePresence>
             </span>
-            <ol className="howto-dots">
+            <ol className="howto-bar">
               {SLIDES.map((s, i) => (
                 <li key={s.title}>
                   <button
@@ -89,9 +89,7 @@ export function HowTo({ index, onIndex, onBack, onDone, doneLabel }: Props) {
                     aria-label={`ขั้นที่ ${i + 1} ${s.title}`}
                     aria-current={i === index ? 'step' : undefined}
                     onClick={() => go(i)}
-                  >
-                    {i === index && <motion.span layoutId="howto-dot" className="howto-dot-on" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
-                  </button>
+                  />
                 </li>
               ))}
             </ol>
