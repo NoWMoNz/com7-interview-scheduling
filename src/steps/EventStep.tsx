@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { formatShort } from '../data'
 import { formatRange, fromIso, type EventDef } from '../events'
-import { eventAvailability, sameRegion, useStore, type EventState, type RosterCheck } from '../store'
+import { mayBook, sameRegion } from '../regions'
+import { eventAvailability, useStore, type EventState, type RosterCheck } from '../store'
+import { buLabel } from '../../supabase/functions/_shared/bu'
 
 /** what HR's applicant sheet says about the signed-in candidate ('checking' while it is being read) */
 export type RosterView = RosterCheck | { status: 'checking' }
@@ -35,10 +37,12 @@ const BLOCKED: Partial<Record<RosterView['status'], string>> = {
 export function EventStep({ events, email, value, onPick, roster, onRetryRoster }: Props) {
   useStore() // re-render when seats are taken in another tab
   const [warn, setWarn] = useState<string | null>(null)
-  const region = roster?.status === 'ok' ? roster.region : ''
-  const mine = (ev: EventDef) => !region || sameRegion(ev.name, region)
+  const { region, bu } = roster?.status === 'ok' ? roster : { region: '', bu: '' as const }
+  const mine = (ev: EventDef) => mayBook({ region, bu }, ev)
+  /** where HR placed them, in words; '' = nowhere yet */
+  const place = [region, buLabel(bu)].filter(Boolean).join(' · ')
 
-  // open events first (their own region first of all), then the ones that cannot be booked
+  // open events first (their own region and BU first of all), then the ones that cannot be booked
   const rows = events
     .map((ev) => ({ ev, ...eventAvailability(ev, email) }))
     .sort(
@@ -50,7 +54,7 @@ export function EventStep({ events, email, value, onPick, roster, onRetryRoster 
 
   const pick = (ev: EventDef) => {
     if (roster?.status === 'checking') return setWarn('กำลังตรวจสอบรายชื่อผู้สมัคร รอสักครู่แล้วเลือกอีกครั้ง')
-    if (!mine(ev)) return setWarn(`คุณได้รับคัดเลือกให้ฝึกงานที่${region} เลือกได้เฉพาะ${region}เท่านั้น`)
+    if (!mine(ev)) return setWarn(`คุณได้รับคัดเลือกให้ฝึกงานที่ ${place} จึงเลือกได้เฉพาะที่นี่เท่านั้น`)
     setWarn(null)
     onPick(ev)
   }
@@ -60,7 +64,7 @@ export function EventStep({ events, email, value, onPick, roster, onRetryRoster 
     return (
       <div className="eventstep">
         <p className="card-lead">
-          เลือกภาคที่สนใจ
+          เลือกภาคและ BU ที่สนใจ
           <br />
           <span className="muted">ตรวจสอบจากรายชื่อผู้สมัครของ HR</span>
         </p>
@@ -74,12 +78,16 @@ export function EventStep({ events, email, value, onPick, roster, onRetryRoster 
   return (
     <div className="eventstep">
       <p className="card-lead">
-        เลือกภาคที่สนใจ
+        เลือกภาคและ BU ที่สนใจ
         <br />
         <span className="muted">
-          {region
-            ? `ภาคที่คุณได้รับคัดเลือกคือ ${region} เลือกภาคนี้แล้วค่อยเลือกวันและเวลาสัมภาษณ์`
-            : 'เลือกภาคที่อยากฝึกงาน แล้วค่อยเลือกวันและเวลาสัมภาษณ์'}
+          {region && bu
+            ? `คุณได้รับคัดเลือกที่ ${place} เลือกการ์ดนี้ แล้วค่อยเลือกวันและเวลาสัมภาษณ์`
+            : region
+              ? `คุณได้รับคัดเลือกที่ ${region} เลือก BU ที่สนใจในภาคนี้ แล้วค่อยเลือกวันและเวลาสัมภาษณ์`
+              : bu
+                ? `คุณได้รับคัดเลือกที่ ${place} เลือกภาคที่อยากฝึกงาน แล้วค่อยเลือกวันและเวลาสัมภาษณ์`
+                : 'เลือกที่ที่อยากฝึกงาน แล้วค่อยเลือกวันและเวลาสัมภาษณ์'}
         </span>
       </p>
 
@@ -94,8 +102,8 @@ export function EventStep({ events, email, value, onPick, roster, onRetryRoster 
           )}
         </p>
       )}
-      {region && !events.some((ev) => sameRegion(ev.name, region)) && (
-        <p className="ev-note">ตอนนี้{region}ยังไม่เปิดรับสัมภาษณ์ กลับมาดูใหม่เร็ว ๆ นี้ได้เลย</p>
+      {place && !events.some(mine) && (
+        <p className="ev-note">ตอนนี้ {place} ยังไม่เปิดรับสัมภาษณ์ กลับมาดูใหม่เร็ว ๆ นี้ได้เลย</p>
       )}
 
       <AnimatePresence initial={false}>
@@ -124,7 +132,7 @@ export function EventStep({ events, email, value, onPick, roster, onRetryRoster 
             return (
               <motion.button
                 key={ev.id}
-                className={`evcard ${state} ${value === ev.id ? 'picked' : ''} ${own ? '' : 'notmine'} ${region && own ? 'mine' : ''}`}
+                className={`evcard ${state} ${value === ev.id ? 'picked' : ''} ${own ? '' : 'notmine'} ${place && own ? 'mine' : ''}`}
                 disabled={!open}
                 onClick={() => pick(ev)}
                 aria-pressed={value === ev.id}
@@ -135,17 +143,18 @@ export function EventStep({ events, email, value, onPick, roster, onRetryRoster 
                 whileTap={open ? { scale: 0.985 } : undefined}
               >
                 <span className="ev-name">{ev.name}</span>
+                {ev.bu && <span className="ev-pos">{buLabel(ev.bu)}</span>}
                 <span className="ev-meta">
                   สัมภาษณ์ {formatRange(ev.interviewFrom, ev.interviewTo)} · {ev.minutes} นาที
                 </span>
                 <span className="ev-meta">เปิดจองถึง {formatShort(fromIso(ev.bookUntil))}</span>
                 <span className="ev-foot">
                   {own ? (
-                    <span className={`ev-badge ${state}`}>{region ? 'ภาคของคุณ · ' : ''}{BADGE[state](left, ev)}</span>
+                    <span className={`ev-badge ${state}`}>{region ? 'ภาคของคุณ · ' : bu ? 'BU ของคุณ · ' : ''}{BADGE[state](left, ev)}</span>
                   ) : (
-                    <span className="ev-badge">ไม่ใช่ภาคของคุณ</span>
+                    <span className="ev-badge">{region && !sameRegion(ev.name, region) ? 'ไม่ใช่ภาคของคุณ' : 'ไม่ใช่ BU ของคุณ'}</span>
                   )}
-                  {open && own && <span className="ev-go">เลือกภาคนี้ →</span>}
+                  {open && own && <span className="ev-go">เลือก →</span>}
                 </span>
               </motion.button>
             )

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { EventDef } from '../events'
+import { eventLabel, type EventDef } from '../events'
 import { Dropdown, type DropdownOption } from './Dropdown'
 import { IcEvent } from './icons'
 
@@ -18,7 +18,7 @@ export function EventSelect({
       { value: 'all', label: 'อีเวนต์ทั้งหมด', hint: `${events.length} อีเวนต์` },
       ...events.map((ev) => ({
         value: ev.id,
-        label: ev.name,
+        label: eventLabel(ev),
         hint: ev.active ? undefined : 'ปิดรับสมัครแล้ว',
         muted: !ev.active,
       })),

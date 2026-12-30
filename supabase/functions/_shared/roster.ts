@@ -2,12 +2,14 @@
 // The link lives in public.app_settings (key roster_csv_url), not in the code.
 // Columns are found by their header, so HR can add or move columns:
 //   เลขที่บัตรประชาชน… → who the person is · ภูมิภาคที่ฝึกงาน → the only region they may book · ผลสัมภาษณ์ → only a pass may book
+//   เหมาะสมร้าน (iCare, BaNANA, Studio7, HQ) → the only BU they may book; HQ or blank = they choose
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { buOfSheet, type BuOrAny } from './bu.ts'
 import { findByPhone, pickRow, screening, type HrNotes, type SheetPerson } from './person.ts'
 
-export type RosterEntry = { listed: true; region: string; result: string } | { listed: false }
+export type RosterEntry = { listed: true; region: string; bu: BuOrAny; result: string } | { listed: false }
 
-type Row = { region: string; result: string; notes: HrNotes }
+type Row = { region: string; unit: string; result: string; notes: HrNotes }
 
 const CACHE_MS = 60_000
 type Sheet = { rows: Map<string, Row>; people: Map<string, SheetPerson[]> }
@@ -59,7 +61,8 @@ async function load(admin: SupabaseClient): Promise<Sheet> {
   const idCol = h.findIndex((c) => c.includes('บัตรประชาชน'))
   const regionCol = h.indexOf('ภูมิภาคที่ฝึกงาน')
   const resultCol = h.indexOf('ผลสัมภาษณ์')
-  if (idCol < 0 || regionCol < 0 || resultCol < 0) throw new Error('sheet columns missing')
+  const unitCol = h.indexOf('เหมาะสมร้าน')
+  if (idCol < 0 || regionCol < 0 || resultCol < 0 || unitCol < 0) throw new Error('sheet columns missing')
 
   // for pre-filling the sign-up form; a column HR renames just stays empty there, the gate above keeps working
   const col = (match: (header: string) => boolean) => h.findIndex(match)
@@ -96,7 +99,7 @@ async function load(admin: SupabaseClient): Promise<Sheet> {
     people.set(id, [...(people.get(id) ?? []), person])
     const result = clean(r[resultCol] ?? '')
     const notes = { result, ...Object.fromEntries(Object.entries(noteCols).map(([k, i]) => [k, clean(r[i] ?? '')])) } as HrNotes
-    submitted.set(id, [...(submitted.get(id) ?? []), { region: clean(r[regionCol] ?? ''), result, notes }])
+    submitted.set(id, [...(submitted.get(id) ?? []), { region: clean(r[regionCol] ?? ''), unit: clean(r[unitCol] ?? ''), result, notes }])
   }
   const rows = new Map([...submitted].map(([id, all]) => [id, pickRow(all)]))
   cache = { at: Date.now(), rows, people }
@@ -107,7 +110,7 @@ async function load(admin: SupabaseClient): Promise<Sheet> {
 export async function lookupRoster(admin: SupabaseClient, nationalId: string): Promise<RosterEntry> {
   const row = (await load(admin)).rows.get(digits(nationalId))
   if (!row) return { listed: false }
-  return { listed: true, region: row.region, result: row.result }
+  return { listed: true, region: row.region, bu: buOfSheet(row.unit), result: row.result }
 }
 
 /** HR's interview notes on this ID, null when the sheet does not have it; throws when the sheet cannot be read */
@@ -131,6 +134,7 @@ export async function saveRosterStatus(admin: SupabaseClient, email: string, ent
     failed: result === 'failed',
     passed: result === 'pass',
     region: entry.listed ? entry.region : '',
+    bu: entry.listed ? entry.bu : '',
     checked_at: new Date().toISOString(),
   })
   if (error) throw error

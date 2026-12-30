@@ -257,6 +257,7 @@ export function AdminApp() {
           open={editProfile}
           email={me.email ?? ''}
           regions={regions}
+          bu={me.bu}
           onClose={closeProfile}
           onLogout={logout}
           toast={toast}

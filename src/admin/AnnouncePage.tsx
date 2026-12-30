@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import type { EventDef } from '../events'
+import { eventLabel, type EventDef } from '../events'
 import { announceEvent, retractAnnouncement, type Result, type useStore } from '../store'
 import { ResultStep } from '../steps/ResultStep'
 import { Confirm } from './Confirm'
@@ -95,7 +95,7 @@ export function AnnouncePage({ store, eventId, onEvent, onGo, toast }: Props) {
                   {/* the whole row is the button, not just "จัดการ" */}
                   <button type="button" className="adm-ann-row" onClick={() => onEvent(e.id)}>
                     <div className="adm-ann-name">
-                      <strong>{e.name}</strong>
+                      <strong>{eventLabel(e)}</strong>
                       <small>
                         {t.total} คนจองคิว
                       </small>
@@ -157,14 +157,14 @@ function EventAnnounce({ ev, store, now, onGo, toast }: DetailProps) {
 
   const doAnnounce = () => {
     announceEvent(ev.id, at ?? Date.now())
-    toast(at ? `ตั้งเวลาประกาศผล ${ev.name} เป็น ${formatStamp(at)} แล้ว` : `ประกาศผล ${ev.name} แล้ว ผู้สมัครเห็นผลได้ทันที`)
+    toast(at ? `ตั้งเวลาประกาศผล ${eventLabel(ev)} เป็น ${formatStamp(at)} แล้ว` : `ประกาศผล ${eventLabel(ev)} แล้ว ผู้สมัครเห็นผลได้ทันที`)
     setConfirm(null)
     setWhen('')
   }
 
   const doRetract = () => {
     retractAnnouncement(ev.id)
-    toast(`ยกเลิกการประกาศผล ${ev.name} แล้ว`)
+    toast(`ยกเลิกการประกาศผล ${eventLabel(ev)} แล้ว`)
     setConfirm(null)
   }
 
@@ -286,7 +286,7 @@ function EventAnnounce({ ev, store, now, onGo, toast }: DetailProps) {
 
       <Confirm
         open={confirm === 'announce'}
-        title={at ? `ตั้งเวลาประกาศผล ${ev.name}?` : `ประกาศผล ${ev.name} ตอนนี้?`}
+        title={at ? `ตั้งเวลาประกาศผล ${eventLabel(ev)}?` : `ประกาศผล ${eventLabel(ev)} ตอนนี้?`}
         confirmLabel={at ? 'ตั้งเวลาประกาศ' : 'ประกาศผล'}
         onConfirm={doAnnounce}
         onCancel={() => setConfirm(null)}

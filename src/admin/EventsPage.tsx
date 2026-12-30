@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { addDays, dateKey, formatShort, today } from '../data'
-import { BREAK_MINUTES, formatRange, fromIso, rangeDays, sizeOf, toIso, validateEvent, type EventDef, type EventInput } from '../events'
+import { BREAK_MINUTES, eventLabel, formatRange, fromIso, rangeDays, sizeOf, toIso, validateEvent, type EventDef, type EventInput } from '../events'
 import { createEvent, editEvent, removeEvent, setInterviewers, useStore, type Staff } from '../store'
 import { Confirm } from './Confirm'
 import { IcClose, IcEdit, IcPlus, IcTrash } from './icons'
@@ -10,7 +10,8 @@ import type { Spot } from './insights'
 import { REGIONS, formatStamp } from './labels'
 import { InterviewerPicker } from './InterviewerPicker'
 import { AdmDate, AdmSuggest, AdmTime } from './Pickers'
-import { hasRegion, splitRegions } from '../regions'
+import { worksOn } from '../regions'
+import { BUS, buLabel, buOfText, type BuOrAny } from '../../supabase/functions/_shared/bu'
 
 type Props = {
   store: ReturnType<typeof useStore>
@@ -64,18 +65,18 @@ export function EventsPage({ store, toast, spot = null, editor }: Props) {
               >
                 <header className="adm-ev-head">
                   <div className="adm-ev-title">
-                    <h2>{ev.name}</h2>
+                    <h2>{eventLabel(ev)}</h2>
                     <p>{last ? `แก้ไขล่าสุดโดย ${last.by} · ${formatStamp(last.at)}` : `สร้างเมื่อ ${formatStamp(ev.createdAt)}`}</p>
                   </div>
                   <div className="adm-ev-switch">
                     <button
                       role="switch"
                       aria-checked={ev.active}
-                      aria-label={`${ev.active ? 'ปิด' : 'เปิด'}อีเวนต์ ${ev.name}`}
+                      aria-label={`${ev.active ? 'ปิด' : 'เปิด'}อีเวนต์ ${eventLabel(ev)}`}
                       className={`adm-switch ${ev.active ? 'on' : ''}`}
                       onClick={() => {
                         editEvent(ev.id, { active: !ev.active }, { by: editor, reason: ev.active ? 'ปิดอีเวนต์ ซ่อนจากผู้สมัคร' : 'เปิดอีเวนต์ให้ผู้สมัครเห็น' })
-                        toast(ev.active ? `ปิดอีเวนต์ ${ev.name} แล้ว ผู้สมัครจะไม่เห็น` : `เปิดอีเวนต์ ${ev.name} แล้ว`)
+                        toast(ev.active ? `ปิดอีเวนต์ ${eventLabel(ev)} แล้ว ผู้สมัครจะไม่เห็น` : `เปิดอีเวนต์ ${eventLabel(ev)} แล้ว`)
                       }}
                     >
                       <span />
@@ -163,12 +164,12 @@ export function EventsPage({ store, toast, spot = null, editor }: Props) {
       <Confirm
         open={!!deleting}
         danger
-        title={`ลบอีเวนต์ ${deleting?.name ?? ''}?`}
+        title={`ลบอีเวนต์ ${deleting ? eventLabel(deleting) : ''}?`}
         confirmLabel="ลบอีเวนต์"
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
           if (deleting) {
-            toast(removeEvent(deleting.id) ? `ลบอีเวนต์ ${deleting.name} แล้ว` : 'ลบไม่ได้ เพราะมีคนจองคิวแล้ว')
+            toast(removeEvent(deleting.id) ? `ลบอีเวนต์ ${eventLabel(deleting)} แล้ว` : 'ลบไม่ได้ เพราะมีคนจองคิวแล้ว')
           }
           setDeleting(null)
         }}
@@ -236,8 +237,11 @@ function EventDrawer({
 }
 
 /** the form keeps everything as text, exactly what the inputs hold */
+const BU_NAMES = BUS.map((b) => b.label)
+
 type Form = {
   name: string
+  bu: BuOrAny
   bookFrom: string
   bookUntil: string
   interviewFrom: string
@@ -255,6 +259,7 @@ function initialForm(ev: EventDef | null): Form {
   if (ev) {
     return {
       name: ev.name,
+      bu: ev.bu,
       bookFrom: ev.bookFrom,
       bookUntil: ev.bookUntil,
       interviewFrom: ev.interviewFrom,
@@ -271,6 +276,7 @@ function initialForm(ev: EventDef | null): Form {
   const iso = (n: number) => toIso(addDays(today(), n))
   return {
     name: '',
+    bu: '',
     bookFrom: iso(0),
     bookUntil: iso(14),
     interviewFrom: iso(3),
@@ -288,6 +294,7 @@ function initialForm(ev: EventDef | null): Form {
 function toInput(f: Form): EventInput {
   return {
     name: f.name,
+    bu: f.bu,
     bookFrom: f.bookFrom,
     bookUntil: f.bookUntil,
     interviewFrom: f.interviewFrom,
@@ -322,6 +329,8 @@ function EventForm({
 }) {
   const orig = editing.mode === 'edit' ? editing.ev : null
   const [f, setF] = useState<Form>(() => initialForm(orig))
+  // what the BU box holds; f.bu is the BU it names, '' while it names none
+  const [buText, setBuText] = useState(() => buLabel(orig?.bu ?? ''))
   const [who, setWho] = useState<string[]>(picked)
   const [err, setErr] = useState<string | null>(null)
   const [reason, setReason] = useState('')
@@ -330,18 +339,18 @@ function EventForm({
 
   useEffect(() => first.current?.focus(), [])
 
-  // the interviewers who have this event's name among their regions
-  const regionMates = (name: string) => staff.filter((s) => s.role === 'manager' && hasRegion(splitRegions(s.region), name)).map((s) => s.userId)
-  // a new event starts with its region's interviewers until HR changes the list by hand
+  // the interviewers of this region and BU; nobody until both are chosen
+  const regionMates = (at: Pick<Form, 'name' | 'bu'>) => (at.bu ? staff.filter((s) => s.role === 'manager' && worksOn(s, at)).map((s) => s.userId) : [])
+  // a new event starts with those interviewers until HR changes the list by hand
   const pickedByHand = useRef(false)
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setF((s) => ({ ...s, [key]: value }))
     setErr(null)
-    if (key === 'name' && !orig && !pickedByHand.current) setWho(regionMates(String(value)))
+    if ((key === 'name' || key === 'bu') && !orig && !pickedByHand.current) setWho(regionMates({ ...f, [key]: value }))
   }
 
-  const mates = regionMates(f.name)
+  const mates = regionMates(f)
   const missing = mates.filter((id) => !who.includes(id))
 
   const input = toInput(f)
@@ -353,6 +362,7 @@ function EventForm({
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    if (f.name.trim() && buText.trim() && !f.bu) return setErr(`ไม่มี BU ชื่อนี้ เลือก ${BU_NAMES.join(' หรือ ')}`)
     const problem = validateEvent(input)
     if (problem) return setErr(problem)
     if (orig && !reason.trim()) return setErr('กรุณาระบุเหตุผลที่แก้ไข')
@@ -366,11 +376,11 @@ function EventForm({
     if (orig) {
       editEvent(orig.id, clean, { by: editor, reason: reason.trim() })
       void setInterviewers(orig.id, who)
-      onSaved(`บันทึกอีเวนต์ ${clean.name} แล้ว`)
+      onSaved(`บันทึกอีเวนต์ ${eventLabel(clean)} แล้ว`)
     } else {
       const made = createEvent(clean)
       void setInterviewers(made.id, who)
-      onSaved(`สร้างอีเวนต์ ${clean.name} แล้ว`)
+      onSaved(`สร้างอีเวนต์ ${eventLabel(clean)} แล้ว`)
     }
   }
 
@@ -404,8 +414,8 @@ function EventForm({
     <form className="adm-drawer-in" onSubmit={submit} noValidate>
       <header className="adm-drawer-head">
         <div>
-          <h2>{orig ? `แก้ไข ${orig.name}` : 'สร้างอีเวนต์'}</h2>
-          <span className="adm-dim">ผู้สมัครเลือกภาคก่อน แล้วค่อยเลือกวันและเวลา</span>
+          <h2>{orig ? `แก้ไข ${eventLabel(orig)}` : 'สร้างอีเวนต์'}</h2>
+          <span className="adm-dim">ผู้สมัครเลือกภาคและ BU ก่อน แล้วค่อยเลือกวันและเวลา</span>
         </div>
         <button type="button" className="adm-icon" onClick={onClose} aria-label="ปิด">
           <IcClose width={18} height={18} />
@@ -413,9 +423,24 @@ function EventForm({
       </header>
 
       <div className="adm-form">
-        <div className="adm-input">
-          <span>ภาค</span>
-          <AdmSuggest inputRef={first} value={f.name} onChange={(v) => set('name', v)} options={REGIONS} placeholder="เช่น ภาคเหนือ" />
+        <div className="adm-two">
+          <div className="adm-input">
+            <span>ภาค</span>
+            <AdmSuggest label="ภาค" inputRef={first} value={f.name} onChange={(v) => set('name', v)} options={REGIONS} placeholder="เช่น ภาคเหนือ" />
+          </div>
+          <div className="adm-input">
+            <span>BU</span>
+            <AdmSuggest
+              label="BU"
+              value={buText}
+              onChange={(v) => {
+                setBuText(v)
+                set('bu', buOfText(v))
+              }}
+              options={BU_NAMES}
+              placeholder="เช่น iCare"
+            />
+          </div>
         </div>
 
         <fieldset className="adm-fs">
@@ -477,8 +502,8 @@ function EventForm({
         )}
 
         <fieldset className="adm-fs">
-          <legend>ผู้สัมภาษณ์ของภาคนี้</legend>
-          <small className="adm-dim">ทุกคนที่เลือกจะได้รับเชิญเข้าทุกนัดสัมภาษณ์ของภาคนี้ นัดจะขึ้นใน Google Calendar ของเขาพร้อมลิงก์ห้อง</small>
+          <legend>ผู้สัมภาษณ์ของอีเวนต์นี้</legend>
+          <small className="adm-dim">ทุกคนที่เลือกจะได้รับเชิญเข้าทุกนัดสัมภาษณ์ของอีเวนต์นี้ นัดจะขึ้นใน Google Calendar ของเขาพร้อมลิงก์ห้อง</small>
           {missing.length > 0 && (
             <button
               type="button"
@@ -488,7 +513,7 @@ function EventForm({
                 setWho([...who, ...missing])
               }}
             >
-              เพิ่มผู้สัมภาษณ์ {f.name.trim()} ที่ยังไม่ได้เลือก ({missing.length} คน)
+              เพิ่มผู้สัมภาษณ์ {eventLabel({ name: f.name.trim(), bu: f.bu })} ที่ยังไม่ได้เลือก ({missing.length} คน)
             </button>
           )}
           <InterviewerPicker

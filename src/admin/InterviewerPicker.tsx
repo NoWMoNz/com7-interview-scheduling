@@ -1,11 +1,14 @@
 import { useId, useMemo, useState } from 'react'
 import type { Staff } from '../store'
+import { buLabel } from '../../supabase/functions/_shared/bu'
 import { IcClose, IcSearch } from './icons'
 import { initial } from './labels'
 
+const placeOf = (s: Staff) => [s.region, buLabel(s.bu)].filter(Boolean).join(' · ')
+
 /**
- * The interviewers of one region: who is chosen sits on top as a list, and a search box finds the rest by name,
- * username or email. Nobody shows up as a row until they are picked, so a region with a long staff list stays short.
+ * The interviewers of one event: who is chosen sits on top as a list, and a search box finds the rest by name,
+ * username or email. Nobody shows up as a row until they are picked, so an event with a long staff list stays short.
  */
 export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; value: string[]; onChange: (ids: string[]) => void }) {
   const [q, setQ] = useState('')
@@ -16,7 +19,7 @@ export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; 
   const chosen = sorted.filter((s) => value.includes(s.userId))
   const needle = q.trim().toLowerCase()
   const found = sorted.filter(
-    (s) => !value.includes(s.userId) && (!needle || [s.name, s.username, s.email ?? '', s.title, s.region].some((t) => t.toLowerCase().includes(needle))),
+    (s) => !value.includes(s.userId) && (!needle || [s.name, s.username, s.email ?? '', s.title, placeOf(s)].some((t) => t.toLowerCase().includes(needle))),
   )
 
   const add = (id: string) => {
@@ -37,7 +40,7 @@ export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; 
               <span className="adm-who-text">
                 <b>
                   {s.name}
-                  {s.region && <span className="adm-dim"> · {s.region}</span>}
+                  {placeOf(s) && <span className="adm-dim"> · {placeOf(s)}</span>}
                 </b>
                 <small className={s.email ? '' : 'warn'}>{s.email ?? 'ยังไม่มีอีเมล จึงยังไม่ได้รับเชิญ (เพิ่มในเมนูจัดการผู้ใช้)'}</small>
               </span>
@@ -101,7 +104,7 @@ export function InterviewerPicker({ staff, value, onChange }: { staff: Staff[]; 
                     <span className="adm-who-text">
                       <b>
                         {s.name}
-                        {s.region && <span className="adm-dim"> · {s.region}</span>}
+                        {placeOf(s) && <span className="adm-dim"> · {placeOf(s)}</span>}
                       </b>
                       <small>{s.email ?? 'ยังไม่มีอีเมล (เพิ่มในเมนูจัดการผู้ใช้)'}</small>
                     </span>

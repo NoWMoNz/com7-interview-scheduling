@@ -7,6 +7,7 @@ import { IcClose, IcPlus } from './icons'
 import { RegionChips } from './RegionChips'
 import { joinRegions, splitRegions } from '../regions'
 import { Segmented } from './Segmented'
+import { BUS, buLabel, type BuOrAny } from '../../supabase/functions/_shared/bu'
 
 type Props = {
   store: ReturnType<typeof useStore>
@@ -87,6 +88,7 @@ export function UsersPage({ store, me, toast }: Props) {
                 <th>ชื่อผู้ใช้</th>
                 <th>บทบาท</th>
                 <th>ภาค</th>
+                <th>BU</th>
                 <th>สร้างเมื่อ</th>
                 <th>
                   <span className="sr-only">จัดการ</span>
@@ -117,6 +119,7 @@ export function UsersPage({ store, me, toast }: Props) {
                       <span className={`adm-badge ${s.role === 'admin' ? 'role-admin' : 'r-pending'}`}>{ROLE_LABEL[s.role]}</span>
                     </td>
                     <td>{s.region || <span className="adm-dim">–</span>}</td>
+                    <td>{buLabel(s.bu) || <span className="adm-dim">{s.role === 'manager' ? 'ทุก BU' : '–'}</span>}</td>
                     <td className="adm-dim">{formatStamp(s.createdAt)}</td>
                     <td className="adm-actions">
                       <button className="adm-link" onClick={() => setEditing({ mode: 'edit', user: s })}>
@@ -240,6 +243,8 @@ function StaffForm({
   const [role, setRole] = useState<Role>(orig?.role ?? 'manager')
   const [title, setTitle] = useState(orig?.title ?? '')
   const [regions, setRegions] = useState(splitRegions(orig?.region ?? ''))
+  // a new interviewer has none until HR picks: guessing would let them see the other BU's candidates
+  const [bu, setBu] = useState<BuOrAny | null>(orig?.role === 'manager' ? orig.bu : null)
   const [email, setEmail] = useState(orig?.email ?? '')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -259,14 +264,16 @@ function StaffForm({
       if (findStaff(username)) return setErr('ชื่อผู้ใช้นี้มีอยู่แล้ว')
     }
     if ((!orig || password) && password.length < 5) return setErr('รหัสผ่านต้องมีอย่างน้อย 5 ตัวอักษร')
+    if (role === 'manager' && bu === null) return setErr('กรุณาเลือก BU ของผู้สัมภาษณ์')
     const mail = email.trim().toLowerCase()
     if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return setErr('อีเมลไม่ถูกต้อง ลองตรวจสอบตัวสะกดอีกครั้ง')
 
     setBusy(true)
     const region = role === 'manager' ? joinRegions(regions) : ''
+    const unit = (role === 'manager' && bu) || ''
     const problem = orig
-      ? await updateStaff(orig.username, { name: name.trim(), role, title: title.trim(), region, email: mail || undefined, ...(password ? { password } : {}) })
-      : await saveStaff({ username: username.trim().toLowerCase(), name: name.trim(), password, role, title: title.trim(), region, email: mail || undefined })
+      ? await updateStaff(orig.username, { name: name.trim(), role, title: title.trim(), region, bu: unit, email: mail || undefined, ...(password ? { password } : {}) })
+      : await saveStaff({ username: username.trim().toLowerCase(), name: name.trim(), password, role, title: title.trim(), region, bu: unit, email: mail || undefined })
     setBusy(false)
     if (problem) return setErr(STAFF_ERROR[problem])
     onSaved(orig ? `บันทึกข้อมูล ${name.trim()} แล้ว` : `เพิ่มบัญชี ${name.trim()} แล้ว`)
@@ -343,7 +350,22 @@ function StaffForm({
           <div className="adm-input">
             <span>ภาค</span>
             <RegionChips value={regions} onChange={(v) => { setRegions(v); setErr(null) }} />
-            <small className="adm-dim">ถูกเพิ่มเข้าอีเวนต์ของภาคที่เลือกให้อัตโนมัติ · เว้นว่างได้ ผู้สัมภาษณ์จะเลือกเองตอนเข้าระบบ</small>
+            <small className="adm-dim">ถูกเพิ่มเข้าอีเวนต์ของภาคและ BU ที่เลือกให้อัตโนมัติ · เว้นว่างได้ ผู้สัมภาษณ์จะเลือกเองตอนเข้าระบบ</small>
+          </div>
+        )}
+        {role === 'manager' && (
+          <div className="adm-input">
+            <span>BU</span>
+            <Segmented
+              flush
+              label="BU"
+              value={bu ?? 'none'}
+              onChange={(v) => {
+                if (v !== 'none') setBu(v)
+                setErr(null)
+              }}
+              options={[...BUS.map((b) => ({ value: b.id as BuOrAny | 'none', label: b.label })), { value: '' as const, label: 'ทุก BU' }]}
+            />
           </div>
         )}
         {input('อีเมล (Google)', email, setEmail, { type: 'email', autoComplete: 'off', placeholder: 'name@gmail.com' }, 'ใช้ส่งคำเชิญสัมภาษณ์เข้า Google Calendar เมื่อถูกเลือกเป็นผู้สัมภาษณ์ของภาค · เว้นว่างได้')}

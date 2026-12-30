@@ -14,7 +14,7 @@ describe('what HR\'s interview column means for getting in', () => {
 })
 
 describe('someone who is on the sheet more than once', () => {
-  const row = (region: string, result: string, ta = '') => ({ region, result, ta })
+  const row = (region: string, result: string, ta = '', unit = '') => ({ region, result, ta, unit })
 
   it('keeps the result when only the region was filled in on the newer row', () => {
     expect(pickRow([row('', 'ผ่าน', 'พี่เอ'), row('ภาคใต้', '')])).toEqual(row('ภาคใต้', 'ผ่าน', 'พี่เอ'))
@@ -22,6 +22,9 @@ describe('someone who is on the sheet more than once', () => {
   it('takes the newest of two results, and the newest region', () => {
     expect(pickRow([row('ภาคเหนือ', 'ไม่ผ่าน'), row('ภาคใต้', 'ผ่าน')])).toEqual(row('ภาคใต้', 'ผ่าน'))
     expect(pickRow([row('ภาคเหนือ', 'ผ่าน'), row('', 'ไม่ผ่าน')])).toEqual(row('ภาคเหนือ', 'ไม่ผ่าน'))
+  })
+  it('takes the newest BU cell that is filled in', () => {
+    expect(pickRow([row('ภาคใต้', 'ผ่าน', '', 'BaNANA'), row('', '', '', 'iCare'), row('', '')])).toEqual(row('ภาคใต้', 'ผ่าน', '', 'iCare'))
   })
   it('is the newest row while HR has written nothing', () => {
     expect(pickRow([row('', '', 'พี่เอ'), row('', '', 'พี่บี')])).toEqual(row('', '', 'พี่บี'))
@@ -42,7 +45,7 @@ function deps(over: Partial<EnterDeps> = {}, result = PASS): EnterDeps {
   return {
     countTry: vi.fn(async () => [1, 2]),
     forgetTry: vi.fn(async () => {}),
-    find: vi.fn(async () => ({ person, phones: ['0812345678'], entry: { listed: true as const, region: 'ภาคใต้', result }, ta: 'พี่เอ' })),
+    find: vi.fn(async () => ({ person, phones: ['0812345678'], entry: { listed: true as const, region: 'ภาคใต้', bu: 'icare' as const, result }, ta: 'พี่เอ' })),
     onSheet: vi.fn(async () => false),
     candidate: vi.fn(async () => null),
     candidateByEmail: vi.fn(async () => null),
@@ -135,7 +138,7 @@ describe('coming in with national ID and phone', () => {
   })
 
   it.each(['', 'ไม่มี', 'boss@staff.internal'])('uses a made-up address when the sheet has %j', async (email) => {
-    const d = deps({ find: vi.fn(async () => ({ person: { ...person, email }, phones: ['0812345678'], entry: { listed: true as const, region: '', result: PASS }, ta: '' })) })
+    const d = deps({ find: vi.fn(async () => ({ person: { ...person, email }, phones: ['0812345678'], entry: { listed: true as const, region: '', bu: '' as const, result: PASS }, ta: '' })) })
     await ask(d)
     expect(d.createUser).toHaveBeenCalledWith('c-abc@candidate.internal', 'ทดสอบ ระบบ')
   })
@@ -155,7 +158,7 @@ describe('accounts left by the old sign-up, which asked for no proof of the ID',
   })
 
   it('accepts any phone the sheet has for that person', async () => {
-    const find = vi.fn(async () => ({ person, phones: ['0812345678', '0899999999'], entry: { listed: true as const, region: '', result: PASS }, ta: '' }))
+    const find = vi.fn(async () => ({ person, phones: ['0812345678', '0899999999'], entry: { listed: true as const, region: '', bu: '' as const, result: PASS }, ta: '' }))
     const d = deps({ find, candidate: vi.fn(async () => row({ phone: '0899999999' })), account: vi.fn(async () => login()) })
     expect(await ask(d)).toMatchObject({ status: 'in' })
   })

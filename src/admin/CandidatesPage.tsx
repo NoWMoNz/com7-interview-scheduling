@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Spot } from './insights'
 import { formatShort } from '../data'
+import { eventLabel } from '../events'
 import { contactEmail, realEmail } from '../application'
 import { parseKey, useStore, type Result } from '../store'
 import { INTERVIEW_LABEL, RESULTS, RESULT_LABEL, formatPhone, initial } from './labels'
@@ -62,7 +63,7 @@ export function CandidatesPage({ store, eventId, onEvent, onOpen, initialFilter,
   const exportShown = () => {
     const ev = store.events.find((e) => e.id === eventId)
     const stamp = new Date().toISOString().slice(0, 10)
-    download(`ผู้สมัคร-${ev ? ev.name : 'ทั้งหมด'}-${stamp}.csv`, candidatesCsv(shown, store.events, store.applications))
+    download(`ผู้สมัคร-${ev ? eventLabel(ev).replace(/\s*\/\s*/g, '-') : 'ทั้งหมด'}-${stamp}.csv`, candidatesCsv(shown, store.events, store.applications))
     toast(`ดาวน์โหลดข้อมูลผู้สมัคร ${shown.length} คนแล้ว`)
   }
   const count = (f: Filter) => (f === 'all' ? inEvent.length : inEvent.filter((r) => r.result === f).length)

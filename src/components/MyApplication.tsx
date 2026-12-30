@@ -5,7 +5,7 @@ import { Calendar, Clock, Copy, Ticket, Video } from './icons'
 import { ApplicationStep } from '../steps/ApplicationStep'
 import { GROUPS, applicationGroups, type Application } from '../application'
 import { WEEKDAYS_TH, MONTHS_TH } from '../data'
-import type { EventDef } from '../events'
+import { eventLabel, type EventDef } from '../events'
 import { downloadResume, interviewHeld, parseKey, saveApplication, shortLink, uploadResume, type Booking, type Result } from '../store'
 
 type Props = {
@@ -172,7 +172,7 @@ export function MyApplication({ email, booking, event, result, application, meet
               </div>
               <div className="tix-main">
                 <div className="tix-top">
-                  <p className="tix-event">{event.name}</p>
+                  <p className="tix-event">{eventLabel(event)}</p>
                   <span className={`status ${pill.tone}`}>
                     <i className="status-dot" />
                     {pill.text}

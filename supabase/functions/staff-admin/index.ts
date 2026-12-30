@@ -1,6 +1,7 @@
 // Admin only: create, edit and delete HR / interviewer accounts (sign-ins need the secret key).
 // Deployed with verify_jwt = false; the caller's session token is checked in code below.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { toBu } from '../_shared/bu.ts'
 
 const secretKeys = Deno.env.get('SUPABASE_SECRET_KEYS')
 const secret = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -48,6 +49,8 @@ Deno.serve(async (req) => {
   const title = str(body.title)
   const role = typeof body.role === 'string' ? body.role : ''
   const region = str(body.region, 300) // several regions, separated by commas
+  // the BU an interviewer works for; a page from before BUs does not send it, and then it stays as it is
+  const bu = typeof body.bu === 'string' ? { bu: toBu(body.bu) } : {}
   // where interview invitations go; empty clears it
   const email = str(body.email, 120).toLowerCase()
   if (email && !EMAIL_RE.test(email)) return reply({ ok: false, error: 'invalid' })
@@ -60,7 +63,7 @@ Deno.serve(async (req) => {
     if (taken) return reply({ ok: false, error: 'exists' })
     const { data: created, error } = await admin.auth.admin.createUser({ email: staffEmail(username), password: crypto.randomUUID(), email_confirm: true, user_metadata: { name } })
     if (error || !created.user) return reply({ ok: false, error: /already|registered|exists/i.test(error?.message ?? '') ? 'exists' : 'failed' })
-    const { error: rowError } = await admin.from('staff').insert({ user_id: created.user.id, username, name, role, title, region, email: email || null })
+    const { error: rowError } = await admin.from('staff').insert({ user_id: created.user.id, username, name, role, title, region, ...bu, email: email || null })
     // the account starts with a random password; the real one needs the staff row to be there
     if (rowError || !(await setPassword(created.user.id, password))) {
       await admin.auth.admin.deleteUser(created.user.id)
@@ -77,7 +80,7 @@ Deno.serve(async (req) => {
     // the last admin (or yourself) cannot be demoted, or nobody could manage users any more
     if (target.role === 'admin' && role !== 'admin' && (target.user_id === me.user_id || (await countAdmins()) <= 1)) return reply({ ok: false, error: 'last_admin' })
     if (password && !(await setPassword(target.user_id, password))) return reply({ ok: false, error: 'failed' })
-    const { error } = await admin.from('staff').update({ name, role, title, region, email: email || null }).eq('user_id', target.user_id)
+    const { error } = await admin.from('staff').update({ name, role, title, region, ...bu, email: email || null }).eq('user_id', target.user_id)
     return reply(error ? { ok: false, error: 'failed' } : { ok: true })
   }
 

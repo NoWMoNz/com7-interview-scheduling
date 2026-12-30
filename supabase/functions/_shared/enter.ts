@@ -1,10 +1,11 @@
 // Coming into the site without signing up: national ID + the phone number on that person's sheet row. HR's result is
 // announced, and only someone HR passed (or who already has a booking) gets signed in. What this needs from the
 // database and the sheet is passed in, so the app's tests can run it.
+import type { BuOrAny } from './bu.ts'
 import { mailable } from './email.ts'
 import { phoneDigits, screening, type SheetPerson, type Slip } from './person.ts'
 
-export type Entry = { listed: true; region: string; result: string }
+export type Entry = { listed: true; region: string; bu: BuOrAny; result: string }
 
 export type CandidateRow = {
   email: string

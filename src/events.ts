@@ -2,11 +2,14 @@
 // Pure helpers only (no storage), so both the candidate flow and the admin area can use them.
 
 import { addDays, dateKey, MONTHS_SHORT_TH, startOfDay, type Slot } from './data'
+import { buLabel, type BuOrAny } from '../supabase/functions/_shared/bu'
 
 export type EventDef = {
   id: string
   /** the region (ภาค) this round of interviews is for, e.g. ภาคเหนือ */
   name: string
+  /** the BU the interviews are for ('' = not tied to one; the form always asks for one) */
+  bu: BuOrAny
   /** candidates can book from / until these dates (ISO yyyy-mm-dd, inclusive) */
   bookFrom: string
   bookUntil: string
@@ -33,6 +36,9 @@ export type EventDef = {
 export type EventEdit = { by: string; at: number; reason: string }
 
 export type EventInput = Omit<EventDef, 'id' | 'createdAt' | 'edits'>
+
+/** "ภาคเหนือ · iCare": one region can have an event per BU, so the region alone does not tell them apart */
+export const eventLabel = (ev: Pick<EventDef, 'name' | 'bu'>) => (ev.bu ? `${ev.name} · ${buLabel(ev.bu)}` : ev.name)
 
 export const MAX_RANGE_DAYS = 180
 
@@ -133,6 +139,7 @@ export function sizeOf(ev: EventDef | EventInput) {
 /** returns the first problem in Thai, or null when the event can be saved */
 export function validateEvent(v: EventInput): string | null {
   if (!v.name.trim()) return 'กรุณากรอกชื่อภาค'
+  if (!v.bu) return 'กรุณาเลือก BU'
   if (![v.bookFrom, v.bookUntil, v.interviewFrom, v.interviewTo].every(validIso)) return 'กรุณาเลือกวันที่ให้ครบ'
   if (v.bookFrom > v.bookUntil) return 'วันเปิดจองต้องไม่หลังวันปิดจอง'
   if (v.interviewFrom > v.interviewTo) return 'วันเริ่มสัมภาษณ์ต้องไม่หลังวันสิ้นสุด'

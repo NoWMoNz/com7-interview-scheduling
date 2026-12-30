@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Chevron } from '../components/icons'
 import { MONTHS_TH, WEEKDAYS_MIN_TH, formatLong, sameDay, today } from '../data'
-import type { EventDef } from '../events'
+import { eventLabel, type EventDef } from '../events'
 import { bookableDays, dayStatusForEvent, earliestBookable, slotsForEvent, useStore } from '../store'
 
 type Props = {
@@ -48,7 +48,7 @@ export function DateStep({ event, email, value, onChange, onNext }: Props) {
         <p className="card-lead">
           เลือกวันที่สะดวกสัมภาษณ์
           <br />
-          <span className="muted">{event.name}</span>
+          <span className="muted">{eventLabel(event)}</span>
         </p>
         <div className="cal-nav">
           <button className="icon-btn" onClick={() => go(-1)} disabled={!canPrev} aria-label="เดือนก่อนหน้า">

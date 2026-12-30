@@ -2,7 +2,7 @@
 // Ordered by importance. No page shows the list at the moment; the pages use the types here.
 
 import { dateKey, formatShort, interviewDateTime, startOfDay } from '../data'
-import { fromIso, sizeOf } from '../events'
+import { eventLabel, fromIso, sizeOf } from '../events'
 import { firstName, parseKey, type InterviewStatus, type Result, type Role, type useStore } from '../store'
 
 export type AdminPage = 'dashboard' | 'queue' | 'candidates' | 'announce' | 'events' | 'links' | 'users' | 'howto'
@@ -227,22 +227,22 @@ export function buildInsights(store: Store, role: Role, nowMs: number): Insight[
           id: `closing-${e.id}`,
           weight: 55,
           tone: 'warn',
-          title: `อีเวนต์ ${e.name} ปิดรับจอง${left <= 0 ? 'วันนี้' : `ใน ${left} วัน`}`,
+          title: `อีเวนต์ ${eventLabel(e)} ปิดรับจอง${left <= 0 ? 'วันนี้' : `ใน ${left} วัน`}`,
           detail: `จองแล้ว ${taken} จาก ${seats} ที่นั่ง`,
           page: 'events',
           cta: 'ดูอีเวนต์',
-          spot: { text: `อีเวนต์ที่ใกล้ปิดรับจอง: ${e.name}`, eventIds: [e.id] },
+          spot: { text: `อีเวนต์ที่ใกล้ปิดรับจอง: ${eventLabel(e)}`, eventIds: [e.id] },
         })
       } else if (seats > 0 && taken / seats >= 0.9) {
         add({
           id: `full-${e.id}`,
           weight: 55,
           tone: 'warn',
-          title: `อีเวนต์ ${e.name} ที่นั่งเกือบเต็ม`,
+          title: `อีเวนต์ ${eventLabel(e)} ที่นั่งเกือบเต็ม`,
           detail: `จองแล้ว ${taken} จาก ${seats} ที่นั่ง`,
           page: 'events',
           cta: 'ดูอีเวนต์',
-          spot: { text: `อีเวนต์ที่ที่นั่งเกือบเต็ม: ${e.name}`, eventIds: [e.id] },
+          spot: { text: `อีเวนต์ที่ที่นั่งเกือบเต็ม: ${eventLabel(e)}`, eventIds: [e.id] },
         })
       }
     }

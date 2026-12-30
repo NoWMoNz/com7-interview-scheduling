@@ -4,6 +4,7 @@ import { Confetti } from '../components/Confetti'
 import { Spinner } from '../components/icons'
 import { formatLong, queueCode, type Slot } from '../data'
 import type { EventDef } from '../events'
+import { buLabel } from '../../supabase/functions/_shared/bu'
 
 type Props = {
   event: EventDef
@@ -35,6 +36,7 @@ export function ConfirmStep({ event, date, slot, note, applicationNote, onNote, 
 
   const rows: [string, string][] = [
     ['ภาค', event.name],
+    ...(event.bu ? [['BU', buLabel(event.bu)] as [string, string]] : []),
     ['วันที่', formatLong(date)],
     ['เวลา', `${slot.time} – ${slot.end} น.`],
     ['รูปแบบ', 'ออนไลน์ (Google Meet)'],

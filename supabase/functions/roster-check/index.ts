@@ -1,4 +1,4 @@
-// Signed-in candidates: reads HR's applicant sheet for the caller's national ID and says which region they may book.
+// Signed-in candidates: reads HR's applicant sheet for the caller's national ID and says which region and BU they may book.
 // Also records the answer in roster_status, which book_slot requires to be fresh, so the app calls this right before
 // booking. Deployed with verify_jwt = true.
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
       if (error) throw error
       if (!booking) return reply({ status: 'not_passed' })
     }
-    return reply({ status: 'ok', region: roster.listed ? roster.region : '' })
+    return reply({ status: 'ok', region: roster.listed ? roster.region : '', bu: roster.listed ? roster.bu : '' })
   } catch (e) {
     console.error(e)
     return reply({ status: 'unavailable' })

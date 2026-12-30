@@ -45,12 +45,13 @@ export function screening(result: string): Screening {
 
 /**
  * someone who filled HR's form more than once (rows are in submission order): the newest row with a result says how it
- * went, and the newest row with a region says where they may book. HR may have filled them in on different rows.
+ * went, the newest row with a region says where they may book, and the newest row with a unit says for which BU. HR may
+ * have filled them in on different rows.
  */
-export function pickRow<T extends { region: string; result: string }>(rows: T[]): T {
+export function pickRow<T extends { region: string; result: string; unit: string }>(rows: T[]): T {
   const newest = [...rows].reverse()
   const base = newest.find((r) => r.result) ?? newest[0]
-  return { ...base, region: newest.find((r) => r.region)?.region ?? '' }
+  return { ...base, region: newest.find((r) => r.region)?.region ?? '', unit: newest.find((r) => r.unit)?.unit ?? '' }
 }
 
 /** the candidate's own result slip from HR's first interview; `absent` is set when they did not take part */

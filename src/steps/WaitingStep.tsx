@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Copy } from '../components/icons'
 import { formatShort, interviewDateTime, queueCode, type Slot } from '../data'
-import { formatAnnounceAt, type EventDef } from '../events'
+import { eventLabel, formatAnnounceAt, type EventDef } from '../events'
 import { CANCEL_LOCK_MS, bookableDays, shortLink, type InterviewStatus } from '../store'
 
 type Props = {
@@ -119,7 +119,7 @@ export function WaitingStep({ event, date, slot, meet, meetWaiting, status, anno
             ไม่ได้เข้าสัมภาษณ์
             <br />
             <span className="muted">
-              {event.name} · คิว {queueCode(slot)} · {formatShort(date)} {slot.time} น.
+              {eventLabel(event)} · คิว {queueCode(slot)} · {formatShort(date)} {slot.time} น.
             </span>
           </p>
           <span className="status still">
@@ -157,7 +157,7 @@ export function WaitingStep({ event, date, slot, meet, meetWaiting, status, anno
             รอประกาศผล
             <br />
             <span className="muted">
-              {event.name} · คิว {queueCode(slot)} · {slot.time}–{slot.end} น.
+              {eventLabel(event)} · คิว {queueCode(slot)} · {slot.time}–{slot.end} น.
             </span>
           </p>
           <span className="status ok">
@@ -186,7 +186,7 @@ export function WaitingStep({ event, date, slot, meet, meetWaiting, status, anno
               ยกเลิกคิวสัมภาษณ์
               <br />
               <span className="muted">
-                {event.name} · คิว {queueCode(slot)} · {formatShort(date)} {slot.time}–{slot.end} น.
+                {eventLabel(event)} · คิว {queueCode(slot)} · {formatShort(date)} {slot.time}–{slot.end} น.
               </span>
             </p>
           </div>
@@ -228,7 +228,7 @@ export function WaitingStep({ event, date, slot, meet, meetWaiting, status, anno
               รอสัมภาษณ์
               <br />
               <span className="muted">
-                {event.name} · คิว {queueCode(slot)} · {slot.time}–{slot.end} น.
+                {eventLabel(event)} · คิว {queueCode(slot)} · {slot.time}–{slot.end} น.
               </span>
             </p>
             <span className={`status ${hrOk ? 'ok' : ''}`}>

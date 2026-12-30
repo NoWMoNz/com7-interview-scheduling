@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { setMyProfile } from '../store'
 import { RegionChips } from './RegionChips'
+import { buLabel, type BuOrAny } from '../../supabase/functions/_shared/bu'
 
 type Props = {
   /** the email or the regions are missing: the dialog stays until both are saved, only signing out leaves it */
@@ -10,6 +11,8 @@ type Props = {
   open: boolean
   email: string
   regions: string[]
+  /** set by HR on the user page */
+  bu: BuOrAny
   onClose: () => void
   onLogout: () => void
   toast: (t: string) => void
@@ -43,7 +46,7 @@ export function ProfileSetup({ required, open, onClose, ...rest }: Props) {
 }
 
 // mounted each time the dialog opens, so it starts from what is saved now
-function ProfileForm({ required, email: saved, regions: savedRegions, onClose, onLogout, toast }: Omit<Props, 'open'>) {
+function ProfileForm({ required, email: saved, regions: savedRegions, bu, onClose, onLogout, toast }: Omit<Props, 'open'>) {
   const [email, setEmail] = useState(saved)
   const [regions, setRegions] = useState(savedRegions)
   const [err, setErr] = useState<string | null>(null)
@@ -108,6 +111,7 @@ function ProfileForm({ required, email: saved, regions: savedRegions, onClose, o
               setErr(null)
             }}
           />
+          {bu && <small className="adm-dim">BU ของคุณคือ {buLabel(bu)} ระบบจะเพิ่มคุณเข้าเฉพาะอีเวนต์ของ BU นี้ · ถ้าไม่ถูกต้อง แจ้ง HR</small>}
         </div>
         {err && (
           <p className="adm-err" role="alert">

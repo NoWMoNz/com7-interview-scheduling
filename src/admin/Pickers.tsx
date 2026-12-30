@@ -243,23 +243,27 @@ export function AdmSuggest({
   options,
   placeholder,
   inputRef,
+  label,
 }: {
   value: string
   onChange: (v: string) => void
   options: string[]
+  label: string
   placeholder?: string
   inputRef?: RefObject<HTMLInputElement | null>
 }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
+  // opened by a click it lists everything, so a choice can be changed without clearing the box; typing narrows it
+  const [typed, setTyped] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
 
-  const q = value.trim().toLowerCase()
+  const q = typed ? value.trim().toLowerCase() : ''
   const shown = useMemo(() => (q ? options.filter((o) => o.toLowerCase().includes(q)) : options), [options, q])
-  // nothing to suggest, or the text already is the one match
-  const has = shown.length > 0 && !(shown.length === 1 && shown[0] === value)
+  // nothing to suggest, or the typed text already is the one match
+  const has = shown.length > 0 && !(typed && shown.length === 1 && shown[0] === value)
 
   useEffect(() => {
     if (open && active >= 0) listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' })
@@ -279,17 +283,23 @@ export function AdmSuggest({
         placeholder={placeholder}
         autoComplete="off"
         role="combobox"
+        aria-label={label}
         aria-expanded={open && has}
         aria-autocomplete="list"
         onChange={(e) => {
           onChange(e.target.value)
+          setTyped(true)
           setActive(-1)
           setOpen(true)
         }}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (!open) setTyped(false)
+          setOpen(true)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault()
+            if (!open) setTyped(false)
             setOpen(true)
             setActive((i) => Math.min(i + 1, shown.length - 1))
           } else if (e.key === 'ArrowUp') {

@@ -12,6 +12,7 @@ import { Faq } from './components/Faq'
 import { HowTo } from './components/HowTo'
 import { SLIDES } from './guide/slides'
 import { LoginStep, type EntryMode } from './steps/LoginStep'
+import { eventLabel } from './events'
 import { EventStep, type RosterView } from './steps/EventStep'
 import { DateStep } from './steps/DateStep'
 import { TimeStep } from './steps/TimeStep'
@@ -287,7 +288,7 @@ export default function App() {
       {
         id: 'event',
         title: 'เลือกภาค',
-        summary: event ? event.name : undefined,
+        summary: event ? eventLabel(event) : undefined,
         content: (
           <EventStep
             events={events.filter((e) => e.active)}
@@ -390,7 +391,7 @@ export default function App() {
                 // the applicant sheet changed since the region was picked: back to the regions, which say why
                 toast(
                   problem === 'region'
-                    ? 'เลือกได้เฉพาะภาคที่ระบุในรายชื่อผู้สมัคร เลือกภาคใหม่อีกครั้ง'
+                    ? 'เลือกได้เฉพาะภาคและ BU ที่ระบุในรายชื่อผู้สมัคร เลือกใหม่อีกครั้ง'
                     : 'จองคิวไม่ได้ ตามรายชื่อผู้สมัครของ HR',
                 )
                 setDate(null)
@@ -599,7 +600,7 @@ export default function App() {
                           setPanel(null)
                           setStep(0)
                           window.scrollTo({ top: 0, behavior: 'smooth' })
-                          toast(`เข้าสู่ระบบก่อน แล้วจองคิว${ev.name}ได้เลย`)
+                          toast(`เข้าสู่ระบบก่อน แล้วจองคิว ${eventLabel(ev)} ได้เลย`)
                         }}
                       />
                     </div>

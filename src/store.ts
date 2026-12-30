@@ -9,7 +9,8 @@ import { addDays, dateKey, interviewDateTime, startOfDay, today, type DayStatus,
 import type { Application } from './application'
 import { fromIso, interviewDays, slotsOfDay, type EventDef, type EventEdit, type EventInput } from './events'
 import { CANDIDATE_STORAGE_KEY, area, staffEmail, supabase } from './supabase'
-import { hasRegion, sameRegion, splitRegions } from './regions'
+import { hasRegion, splitRegions, worksOn } from './regions'
+import { toBu, type BuOrAny } from '../supabase/functions/_shared/bu'
 import type { Prefill } from './prefill'
 import type { HrNotes, Slip } from '../supabase/functions/_shared/person'
 import type { Quota } from './quota'
@@ -65,6 +66,8 @@ export type Staff = {
   title: string
   /** the region (ภาค) an interviewer works in; '' for HR */
   region: string
+  /** the BU an interviewer works for; '' = any (and for HR) */
+  bu: BuOrAny
   /** where the interview invitations go (Google Calendar); optional */
   email?: string
   createdAt: number
@@ -140,6 +143,7 @@ async function remote(run: () => PromiseLike<{ error: { message: string } | null
 type EventRow = {
   id: string
   name: string
+  bu: string
   book_from: string
   book_until: string
   interview_from: string
@@ -159,6 +163,7 @@ type EventRow = {
 const toEvent = (r: EventRow): EventDef => ({
   id: r.id,
   name: r.name,
+  bu: toBu(r.bu),
   bookFrom: r.book_from,
   bookUntil: r.book_until,
   interviewFrom: r.interview_from,
@@ -180,6 +185,7 @@ function eventRow(p: Partial<EventDef>): Partial<EventRow> {
   const r: Partial<EventRow> = {}
   if ('id' in p && p.id !== undefined) r.id = p.id
   if (p.name !== undefined) r.name = p.name
+  if (p.bu !== undefined) r.bu = p.bu
   if (p.bookFrom !== undefined) r.book_from = p.bookFrom
   if (p.bookUntil !== undefined) r.book_until = p.bookUntil
   if (p.interviewFrom !== undefined) r.interview_from = p.interviewFrom
@@ -342,7 +348,7 @@ async function load(t: Table): Promise<boolean> {
       break
     }
     case 'staff': {
-      const { data, error } = await supabase.from('staff').select('user_id, username, name, role, title, region, email, created_at')
+      const { data, error } = await supabase.from('staff').select('*')
       failed = error
       if (!error) {
         state.staff = data.map((r) => ({
@@ -352,6 +358,7 @@ async function load(t: Table): Promise<boolean> {
           role: r.role as Role,
           title: r.title,
           region: r.region,
+          bu: toBu(r.bu),
           email: r.email ?? undefined,
           createdAt: ms(r.created_at) ?? Date.now(),
         }))
@@ -693,26 +700,25 @@ export const CANCEL_LOCK_MS = 24 * 3600e3
 
 /**
  * What the applicant sheet allows the signed-in candidate: `region` is the only region they may book ('' = any, HR
- * has not placed them yet, or they are not on the sheet yet). The sheet is read live; the answer is also what
+ * has not placed them yet, or they are not on the sheet yet) and `bu` the only BU ('' = either: HQ or blank). The sheet is read live; the answer is also what
  * book_slot checks on the server.
  */
 export type RosterCheck =
-  | { status: 'ok'; region: string }
+  | { status: 'ok'; region: string; bu: BuOrAny }
   | { status: 'failed' | 'not_passed' | 'no_id' | 'unavailable' }
 
 export async function checkRoster(): Promise<RosterCheck> {
   try {
     const { data, error } = await supabase.functions.invoke('roster-check', { body: {} })
     if (error || !data?.status) return { status: 'unavailable' }
-    if (data.status === 'ok') return { status: 'ok', region: typeof data.region === 'string' ? data.region : '' }
+    if (data.status === 'ok') return { status: 'ok', region: typeof data.region === 'string' ? data.region : '', bu: toBu(data.bu) }
     return ['failed', 'not_passed', 'no_id'].includes(data.status) ? { status: data.status } : { status: 'unavailable' }
   } catch {
     return { status: 'unavailable' }
   }
 }
 
-export { sameRegion }
-
+/** 'region' = the sheet places them in another region or BU */
 export type BookError = 'full' | 'closed' | 'locked' | 'failed' | 'region' | 'rejected' | 'unchecked' | 'day'
 
 /** a candidate books (or moves) their own queue. The server checks the seat is still free and the applicant sheet. */
@@ -737,7 +743,7 @@ export async function saveBooking(b: Booking): Promise<BookError | null> {
           ? 'closed'
           : error.message.includes('too_late')
             ? 'locked'
-            : error.message.includes('roster_region')
+            : /roster_(region|bu)/.test(error.message)
               ? 'region'
               : /roster_(failed|not_passed)/.test(error.message)
                 ? 'rejected'
@@ -908,22 +914,25 @@ export async function setMyProfile(email: string, regions: string[]): Promise<'i
   return null
 }
 
-/** an interviewer joins the interviews of the events named after their regions (HR can still take them off an event) */
+/** an interviewer joins the interviews of their BU's events in their regions (HR can still take them off an event) */
 async function joinRegionEvents(username: string) {
   const s = findStaff(username)
   if (!s || s.role !== 'manager') return
-  const regions = splitRegions(s.region)
   for (const ev of state.events) {
     const now = state.interviewers.get(ev.id) ?? []
-    if (hasRegion(regions, ev.name) && !now.includes(s.userId)) await setInterviewers(ev.id, [...now, s.userId])
+    if (worksOn(s, ev) && !now.includes(s.userId)) await setInterviewers(ev.id, [...now, s.userId])
   }
 }
 
-/** a region HR unticks on the user page takes the interviewer off that region's events */
-async function leaveRegionEvents(userId: string, dropped: string[]) {
+/** a region HR unticks on the user page takes the interviewer off that region's events, a changed BU off the old BU's */
+async function leaveRegionEvents(before: Staff, after: Pick<Staff, 'region' | 'bu'>) {
+  const kept = splitRegions(after.region)
   for (const ev of state.events) {
     const now = state.interviewers.get(ev.id) ?? []
-    if (hasRegion(dropped, ev.name) && now.includes(userId)) await setInterviewers(ev.id, now.filter((id) => id !== userId))
+    if (!now.includes(before.userId) || !hasRegion(splitRegions(before.region), ev.name)) continue
+    // with the same BU, an event of the other one that HR put them on by hand stays
+    const leaves = !hasRegion(kept, ev.name) || (before.bu !== after.bu && !worksOn(after, ev))
+    if (leaves) await setInterviewers(ev.id, now.filter((id) => id !== before.userId))
   }
 }
 
@@ -933,15 +942,12 @@ export async function saveStaff(s: Omit<Staff, 'userId' | 'createdAt'> & { passw
   return problem
 }
 
-export async function updateStaff(username: string, patch: Pick<Staff, 'name' | 'role' | 'title' | 'region' | 'email'> & { password?: string }) {
+export async function updateStaff(username: string, patch: Pick<Staff, 'name' | 'role' | 'title' | 'region' | 'bu' | 'email'> & { password?: string }) {
   const before = findStaff(username)
   const problem = await staffAdmin({ action: 'update', username, ...patch })
-  // only when the region (or the role) was changed here: someone HR took off an event stays off
-  if (!problem && (!same(before?.region ?? '', patch.region) || before?.role !== patch.role)) {
-    if (before && patch.role === 'manager') {
-      const kept = splitRegions(patch.region)
-      await leaveRegionEvents(before.userId, splitRegions(before.region).filter((r) => !hasRegion(kept, r)))
-    }
+  // only when the region, the BU or the role was changed here: someone HR took off an event stays off
+  if (!problem && (!same(before?.region ?? '', patch.region) || before?.bu !== patch.bu || before?.role !== patch.role)) {
+    if (before && patch.role === 'manager') await leaveRegionEvents(before, patch)
     await joinRegionEvents(username)
   }
   return problem

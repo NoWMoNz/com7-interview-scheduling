@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { dateKey, formatLong, formatShort, today } from '../data'
-import { interviewDays } from '../events'
+import { eventLabel, interviewDays } from '../events'
 import { Dropdown } from './Dropdown'
 import { applicationGroups, contactEmail, realEmail } from '../application'
 import type { HrNotes } from '../../supabase/functions/_shared/person'
@@ -305,7 +305,7 @@ function DrawerBody({ email, store, onClose, busyRef, toast, role }: Omit<Props,
             <dl className="adm-dl">
               <dt>อีเวนต์</dt>
               <dd>
-                {ev ? ev.name : '—'}
+                {ev ? eventLabel(ev) : '—'}
                 {role === 'admin' && !moving && (
                   <button className="link-btn adm-move-btn" onClick={() => setMoving(true)}>
                     เปลี่ยนอีเวนต์
@@ -546,7 +546,7 @@ function MoveEvent({
     <div className="adm-move-in">
       <Dropdown
         label="อีเวนต์ที่จะย้ายไป"
-        options={others.map((e) => ({ value: e.id, label: e.name, hint: e.active ? undefined : 'ปิดรับสมัครแล้ว', muted: !e.active }))}
+        options={others.map((e) => ({ value: e.id, label: eventLabel(e), hint: e.active ? undefined : 'ปิดรับสมัครแล้ว', muted: !e.active }))}
         value={eventId}
         onChange={(v) => {
           setEventId(v)
@@ -586,7 +586,7 @@ function MoveEvent({
           onClick={() => {
             if (!ev || !day || !slot) return
             moveBooking(booking.email, ev.id, dateKey(day), slot)
-            onMoved(ev.name)
+            onMoved(eventLabel(ev))
           }}
         >
           ย้ายอีเวนต์

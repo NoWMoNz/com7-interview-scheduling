@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { byRegion, joinRegions, myRegions, regionOptions, splitRegions } from './regions'
+import { byRegion, joinRegions, mayBook, myRegions, regionOptions, splitRegions, worksOn } from './regions'
+import { buOfSheet, buOfText } from '../supabase/functions/_shared/bu'
 
 describe('regions kept in one text field', () => {
   it('splits and joins, dropping blanks and repeats', () => {
@@ -33,18 +34,54 @@ describe('applicants by region', () => {
 
 describe('the regions ticked for an interviewer', () => {
   const events = [
-    { id: 'n', name: 'ภาคเหนือ' },
-    { id: 's', name: 'ภาคใต้' },
-    { id: 'c', name: 'ภาคกลาง' },
+    { id: 'n', name: 'ภาคเหนือ', bu: 'banana' as const },
+    { id: 's', name: 'ภาคใต้', bu: 'banana' as const },
+    { id: 'c', name: 'ภาคกลาง', bu: 'banana' as const },
   ]
 
   it('are the events they are on, plus saved regions that have no event yet', () => {
     const on = new Map([['c', ['me']]])
     // ภาคเหนือ is saved but HR took them off that event, so it is not ticked
-    expect(myRegions({ userId: 'me', region: 'ภาคเหนือ, ภาคตะวันออก' }, events, on)).toEqual(['ภาคกลาง', 'ภาคตะวันออก'])
+    expect(myRegions({ userId: 'me', region: 'ภาคเหนือ, ภาคตะวันออก', bu: 'banana' }, events, on)).toEqual(['ภาคกลาง', 'ภาคตะวันออก'])
   })
 
   it('are none for someone new', () => {
-    expect(myRegions({ userId: 'me', region: '' }, events, new Map())).toEqual([])
+    expect(myRegions({ userId: 'me', region: '', bu: '' }, events, new Map())).toEqual([])
+  })
+
+  it('keep a saved region whose only event is for the other BU: otherwise the set-up dialog would never close', () => {
+    expect(myRegions({ userId: 'me', region: 'ภาคเหนือ', bu: 'icare' }, events, new Map())).toEqual(['ภาคเหนือ'])
+  })
+})
+
+describe('BU', () => {
+  it.each([
+    ['BaNANA', 'banana'],
+    ['Studio7', 'banana'],
+    ['Studio 7', 'banana'],
+    ['iCare', 'icare'],
+    ['HQ', ''],
+    ['', ''],
+  ])('the sheet cell "%s" means "%s"', (cell, want) => expect(buOfSheet(cell)).toBe(want))
+
+  it.each([
+    ['BaNANA / Studio7', 'banana'],
+    [' icare ', 'icare'],
+    ['studio7', 'banana'],
+    ['iCa', ''],
+  ])('typing "%s" into the BU box means "%s"', (text, want) => expect(buOfText(text)).toBe(want))
+
+  const north = { name: 'ภาคเหนือ', bu: 'banana' as const }
+  const northCare = { name: 'ภาคเหนือ', bu: 'icare' as const }
+  const south = { name: 'ภาคใต้', bu: 'banana' as const }
+
+  it('a candidate books only the region and BU on the sheet', () => {
+    expect([north, northCare, south].map((e) => mayBook({ region: 'ภาค เหนือ', bu: 'banana' }, e))).toEqual([true, false, false])
+  })
+  it('HQ or a blank BU chooses the BU, still inside the region', () => {
+    expect([north, northCare, south].map((e) => mayBook({ region: 'ภาคเหนือ', bu: '' }, e))).toEqual([true, true, false])
+  })
+  it('an interviewer goes with the events of their regions and BU', () => {
+    expect([north, northCare, south].map((e) => worksOn({ region: 'ภาคเหนือ, ภาคใต้', bu: 'icare' }, e))).toEqual([false, true, false])
   })
 })

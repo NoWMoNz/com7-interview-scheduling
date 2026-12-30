@@ -1,6 +1,10 @@
 // An interviewer can work in several regions (ภาค). staff.region keeps them in one text, separated by commas, and
 // set_my_profile() in the database writes it the same way.
 
+import { fitsBu, type BuOrAny } from '../supabase/functions/_shared/bu'
+
+type Place = { name: string; bu: BuOrAny }
+
 /** region names compare without spaces or zero-width characters (same rule as region_key() in the database) */
 const regionKey = (s: string) => s.replace(/[\s\u200b-\u200d\ufeff]/g, '')
 
@@ -36,9 +40,16 @@ export function byRegion(emails: string[], eventNames: string[], regionOf: (emai
   return rows
 }
 
-/** what is ticked for an interviewer now: the events they are on, plus saved regions that have no event yet */
-export function myRegions(who: { userId: string; region: string }, events: { id: string; name: string }[], interviewers: Map<string, string[]>) {
+/** is this event in one of the interviewer's regions, and for their BU? */
+export const worksOn = (who: { region: string; bu: BuOrAny }, ev: Place) => hasRegion(splitRegions(who.region), ev.name) && fitsBu(who.bu, ev.bu)
+
+/** may a candidate book this event, going by what HR's sheet says? A blank region or BU restricts nothing. */
+export const mayBook = (sheet: { region: string; bu: BuOrAny }, ev: Place) =>
+  (!sheet.region || sameRegion(ev.name, sheet.region)) && fitsBu(sheet.bu, ev.bu)
+
+/** what is ticked for an interviewer now: the events they are on, plus saved regions with no event for their BU yet */
+export function myRegions(who: { userId: string; region: string; bu: BuOrAny }, events: (Place & { id: string })[], interviewers: Map<string, string[]>) {
   const on = events.filter((e) => interviewers.get(e.id)?.includes(who.userId)).map((e) => e.name)
-  const waiting = splitRegions(who.region).filter((r) => !events.some((e) => sameRegion(e.name, r)))
+  const waiting = splitRegions(who.region).filter((r) => !events.some((e) => sameRegion(e.name, r) && fitsBu(who.bu, e.bu)))
   return unique([...on, ...waiting])
 }
